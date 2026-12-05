@@ -1,0 +1,27 @@
+-- Maati Ka Sweets & Snacks — Standalone SQL Seed Script
+-- Note: For ready-to-use demo login accounts with fresh bcrypt hashes, run `npm run db:init` in backend/.
+-- Or import this file after `schema.sql` to populate categories and all 12 products immediately.
+
+USE maati_sweets;
+
+INSERT INTO categories (name, slug, description, image_url, display_order) VALUES
+('Festive Sweets', 'festive-sweets', 'Steamed modaks, ghee-brushed puran poli, and traditional festival delicacies made fresh daily.', '/images/modak.jpg', 1),
+('Ghee Mithai', 'ghee-mithai', 'Slow-roasted besan ladoo, farm khoya pedas, and silky cashew katli crafted with A2 cow ghee.', '/images/besan-ladoo.jpg', 2),
+('Crunchy Namkeen', 'crunchy-namkeen', 'Crisp multigrain bhajani chakli, light-roast Nashik poha chivda, and spiced Pune bhakarwadi.', '/images/chakli.jpg', 3),
+('Dryfruit & Fasting', 'fasting-specials', 'Upvas-friendly makhana dryfruit mixes, Ratnagiri mango barfi, and organic jaggery tilgul.', '/images/makhana-chivda.jpg', 4);
+
+INSERT INTO products
+(category_id, name, slug, description, price, compare_at_price, weight, stock, image_url, badge, shelf_life, ingredients, is_featured, is_available)
+VALUES
+(1, 'Ukadiche Modak', 'ukadiche-modak', 'Hand-pleated steamed rice-flour dumplings filled with freshly grated coconut, organic Kolhapur jaggery, green cardamom, and nutmeg.', 280.00, 320.00, '250g (6 pcs)', 45, '/images/modak.jpg', 'Bestseller', '3 days refrigerated', 'Ambemohar rice flour, fresh coconut, organic jaggery, A2 cow ghee, cardamom', 1, 1),
+(1, 'Shahi Puran Poli', 'shahi-puran-poli', 'Soft paper-thin whole wheat flatbreads stuffed with slow-cooked chana dal & jaggery puran, fragrant with nutmeg and brushed with pure ghee.', 240.00, 275.00, '320g (4 pcs)', 40, '/images/puran-poli.jpg', 'Fresh Today', '5 days ambient / 10 days chilled', 'Chana dal, organic jaggery, Sharbati wheat flour, nutmeg, cardamom, A2 ghee', 1, 1),
+(1, 'Karwar Coconut Karanji', 'karwar-coconut-karanji', 'Flaky golden pastry crescents bursting with roasted dry coconut, poppy seeds, cashews, and crushed green cardamom.', 260.00, NULL, '250g', 36, '/images/karanji.jpg', 'Festive Pick', '15 days airtight', 'Fine maida, dry coconut, khus-khus, cashews, cane sugar, pure cow ghee', 0, 1),
+(2, 'Dink Besan Ladoo', 'dink-besan-ladoo', 'Coarse-ground chana besan slow-roasted over iron kadhai for 90 minutes in pure A2 cow ghee with edible gum crystals and toasted pistachios.', 320.00, 360.00, '250g', 55, '/images/besan-ladoo.jpg', 'Pure Ghee', '30 days', 'Stone-ground chana besan, A2 cow ghee, bura sugar, almonds, pistachios, cardamom', 1, 1),
+(2, 'Goa Kaju Katli', 'goa-kaju-katli', 'Velvety diamond-cut cashew fudge ground from W180 Goa cashews with minimal sugar syrup and finished with pure edible silver leaf.', 490.00, 540.00, '250g', 38, '/images/kaju-katli.jpg', 'Gift Favorite', '25 days', 'Whole W180 Goa cashews, sulphur-free sugar, rose water, pure chandi vark', 1, 1),
+(2, 'Kashmiri Kesar Peda', 'kashmiri-kesar-peda', 'Rich farm-milk khoya pedas gently simmered with Pampore saffron strands and hand-stamped with roasted pistachio slivers.', 290.00, NULL, '250g', 32, '/images/kesar-peda.jpg', 'Farm Khoya', '10 days chilled', 'Buffalo milk khoya, Kashmiri Mongra saffron, sugar, green cardamom, pistachios', 0, 1),
+(3, 'Bhajani Masala Chakli', 'bhajani-masala-chakli', 'Crisp ribbed spirals made from 10-grain roasted bhajani flour, white sesame seeds, ajwain, and mild Byadagi chilli — zero palm oil.', 180.00, 210.00, '250g', 80, '/images/chakli.jpg', 'Crispy Batch', '45 days airtight', 'Roasted rice, chana dal, moong dal, urad dal, poha, sesame, ajwain, groundnut oil', 1, 1),
+(3, 'Nashik Poha Chivda', 'nashik-poha-chivda', 'Feather-light roasted thin dagdi poha tossed in tempered curry leaves, crunchy peanuts, cashews, and sweet Kishmish raisins.', 160.00, 190.00, '250g', 90, '/images/chivda.jpg', 'Light Roast', '45 days airtight', 'Thin poha, peanuts, cashews, raisins, curry leaves, turmeric, green chilli, rock salt', 1, 1),
+(3, 'Pune Crispy Bhakarwadi', 'pune-crispy-bhakarwadi', 'Bite-sized golden spirals packed with tangy-sweet tamarind, toasted coconut, coriander, fennel, and sesame spice filling.', 195.00, NULL, '250g', 64, '/images/bhakarwadi.jpg', 'Tea-Time Hit', '30 days airtight', 'Besan, wheat flour, dry coconut, sesame, poppy seeds, tamarind, fennel, chilli', 0, 1),
+(4, 'Makhana Dryfruit Chivda', 'makhana-dryfruit-chivda', 'Ghee-roasted Himalayan lotus seeds mixed with crunchy almonds, golden cashews, pistachios, and pink sendha namak for fasting days.', 310.00, 350.00, '200g', 42, '/images/makhana-chivda.jpg', 'Upvas Special', '40 days airtight', 'Phool makhana, A2 cow ghee, almonds, cashews, black pepper, sendha namak', 1, 1),
+(4, 'Ratnagiri Amba Barfi', 'ratnagiri-amba-barfi', 'Sun-ripened Ratnagiri Alphonso mango pulp slow-cooked with fresh khoya into bright aromatic fudge squares.', 340.00, NULL, '250g', 28, '/images/amba-barfi.jpg', 'Seasonal', '14 days chilled', 'Ratnagiri Alphonso mango pulp, milk mawa, sugar, cardamom, almond slivers', 0, 1),
+(4, 'Kolhapur Tilgul Ladoo', 'kolhapur-tilgul-ladoo', 'Crisp winter-special roasted white sesame and peanut spheres bound in warm organic Kolhapur chikki jaggery.', 210.00, 240.00, '250g', 60, '/images/tilgul-ladoo.jpg', 'Organic Jaggery', '60 days', 'Unpolished white sesame, roasted peanuts, Kolhapur jaggery, cardamom, cow ghee', 0, 1);
