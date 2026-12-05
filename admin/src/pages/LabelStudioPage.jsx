@@ -47,7 +47,7 @@ export default function LabelStudioPage() {
         </button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '1.5rem', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1.5rem', alignItems: 'start' }}>
         <div className="panel no-print">
           <div className="field">
             <label htmlFor="lbl-product">Select Menu Item</label>

@@ -58,7 +58,7 @@ export default function TrackOrderPage() {
             Live Order Tracking
           </h1>
           <p style={{ color: 'var(--ink-secondary)', marginBottom: '1.25rem' }}>
-            Tracking status syncs live with our Kitchen Admin Portal (`orders.status`).
+            Live delivery progress updated directly from our Pune Kitchen Desk.
           </p>
 
           <form

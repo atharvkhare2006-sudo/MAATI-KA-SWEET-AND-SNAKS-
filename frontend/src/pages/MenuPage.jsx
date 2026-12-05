@@ -58,16 +58,7 @@ export default function MenuPage() {
           </div>
         </div>
 
-        <div
-          className="panel"
-          style={{
-            marginBottom: '1.75rem',
-            display: 'grid',
-            gridTemplateColumns: '1fr auto',
-            gap: '1rem',
-            alignItems: 'center',
-          }}
-        >
+        <div className="panel menu-toolbar">
           <div style={{ position: 'relative' }}>
             <Search
               size={18}

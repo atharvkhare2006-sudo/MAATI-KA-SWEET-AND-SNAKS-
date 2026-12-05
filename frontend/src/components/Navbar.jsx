@@ -76,8 +76,12 @@ export default function Navbar() {
           </button>
 
           {user ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Link to="/orders" className="btn btn-secondary btn-sm" title="View your orders">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <Link
+                to="/orders"
+                className="btn btn-secondary btn-sm header-user-pill"
+                title="View your orders"
+              >
                 <PackageCheck size={16} />
                 <span>{user.name.split(' ')[0]}</span>
               </Link>

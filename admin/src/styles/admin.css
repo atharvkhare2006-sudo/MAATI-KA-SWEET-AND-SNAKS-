@@ -324,7 +324,16 @@ button, input, select, textarea {
   color: var(--accent-leaf);
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
+  .admin-layout {
+    grid-template-columns: 212px 1fr;
+  }
+  .admin-main {
+    padding: 1.4rem;
+  }
+}
+
+@media (max-width: 760px) {
   .admin-layout {
     grid-template-columns: 1fr;
   }
