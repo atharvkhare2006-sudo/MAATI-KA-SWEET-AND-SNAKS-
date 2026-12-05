@@ -6,6 +6,9 @@ import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
 
 const router = Router();
 
+// Constant-time dummy hash used when email does not exist to prevent timing-based user enumeration
+const DUMMY_BCRYPT_HASH = '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
+
 function sanitizeUser(row) {
   return {
     id: row.id,
@@ -20,22 +23,31 @@ function sanitizeUser(row) {
 router.post(
   '/signup',
   asyncHandler(async (req, res) => {
-    const name = String(req.body.name || '').trim();
-    const email = String(req.body.email || '').trim().toLowerCase();
-    const phone = String(req.body.phone || '').trim();
-    const password = String(req.body.password || '');
-
-    if (!name || name.length < 2) {
-      throw new HttpError(400, 'Please enter your full name (at least 2 characters).');
+    if (
+      typeof req.body.name !== 'string' ||
+      typeof req.body.email !== 'string' ||
+      typeof req.body.phone !== 'string' ||
+      typeof req.body.password !== 'string'
+    ) {
+      throw new HttpError(400, 'Invalid field types provided.');
     }
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+
+    const name = req.body.name.trim();
+    const email = req.body.email.trim().toLowerCase();
+    const phone = req.body.phone.trim();
+    const password = req.body.password;
+
+    if (!name || name.length < 2 || name.length > 120) {
+      throw new HttpError(400, 'Please enter your full name (2 to 120 characters).');
+    }
+    if (!email || email.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new HttpError(400, 'Please enter a valid email address.');
     }
     if (!phone || !/^[0-9+\-\s]{8,15}$/.test(phone)) {
       throw new HttpError(400, 'Please enter a valid phone number.');
     }
-    if (!password || password.length < 6) {
-      throw new HttpError(400, 'Password must be at least 6 characters long.');
+    if (!password || password.length < 6 || password.length > 128) {
+      throw new HttpError(400, 'Password must be between 6 and 128 characters.');
     }
 
     const [existing] = await pool.query('SELECT id FROM users WHERE email = ?', [email]);
@@ -60,21 +72,20 @@ router.post(
 router.post(
   '/login',
   asyncHandler(async (req, res) => {
-    const email = String(req.body.email || '').trim().toLowerCase();
-    const password = String(req.body.password || '');
+    if (typeof req.body.email !== 'string' || typeof req.body.password !== 'string') {
+      throw new HttpError(400, 'Email and password are required.');
+    }
+    const email = req.body.email.trim().toLowerCase();
+    const password = req.body.password;
 
-    if (!email || !password) {
+    if (!email || !password || password.length > 128) {
       throw new HttpError(400, 'Email and password are required.');
     }
 
     const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-    if (rows.length === 0) {
-      throw new HttpError(401, 'Invalid email or password.');
-    }
-
-    const userRow = rows[0];
-    const matches = await bcrypt.compare(password, userRow.password_hash);
-    if (!matches) {
+    const userRow = rows[0] || null;
+    const matches = await bcrypt.compare(password, userRow ? userRow.password_hash : DUMMY_BCRYPT_HASH);
+    if (!userRow || !matches) {
       throw new HttpError(401, 'Invalid email or password.');
     }
 
@@ -88,21 +99,20 @@ router.post(
 router.post(
   '/admin-login',
   asyncHandler(async (req, res) => {
-    const email = String(req.body.email || '').trim().toLowerCase();
-    const password = String(req.body.password || '');
+    if (typeof req.body.email !== 'string' || typeof req.body.password !== 'string') {
+      throw new HttpError(400, 'Admin email and password are required.');
+    }
+    const email = req.body.email.trim().toLowerCase();
+    const password = req.body.password;
 
-    if (!email || !password) {
+    if (!email || !password || password.length > 128) {
       throw new HttpError(400, 'Admin email and password are required.');
     }
 
     const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-    if (rows.length === 0) {
-      throw new HttpError(401, 'Invalid admin credentials.');
-    }
-
-    const userRow = rows[0];
-    const matches = await bcrypt.compare(password, userRow.password_hash);
-    if (!matches) {
+    const userRow = rows[0] || null;
+    const matches = await bcrypt.compare(password, userRow ? userRow.password_hash : DUMMY_BCRYPT_HASH);
+    if (!userRow || !matches) {
       throw new HttpError(401, 'Invalid admin credentials.');
     }
 

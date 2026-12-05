@@ -28,6 +28,8 @@ export function createApp() {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     next();
   });
 
@@ -57,7 +59,7 @@ export function createApp() {
   const trackRateLimiter = createRateLimiter({
     name: 'track',
     windowMs: 5 * 60 * 1000,
-    max: 120,
+    max: 30,
     message: 'Too many order lookup requests. Please wait a moment.',
   });
 

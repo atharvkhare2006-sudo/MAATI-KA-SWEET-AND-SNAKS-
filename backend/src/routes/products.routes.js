@@ -6,7 +6,7 @@ import multer from 'multer';
 import { pool } from '../config/db.js';
 import { optionalAuth, requireAdmin, requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
-import { isSafeImageUrl, parsePositiveIntId, slugify } from '../utils/helpers.js';
+import { hasValidImageMagicBytes, isSafeImageUrl, parsePositiveIntId, slugify } from '../utils/helpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -137,6 +137,11 @@ router.post(
     if (!req.file) {
       throw new HttpError(400, 'Please choose an image file to upload.');
     }
+    const headerBuf = fs.readFileSync(req.file.path).subarray(0, 12);
+    if (!hasValidImageMagicBytes(headerBuf)) {
+      fs.unlinkSync(req.file.path);
+      throw new HttpError(400, 'Uploaded file content does not match a valid JPG, PNG, or WebP image.');
+    }
     res.status(201).json({ imageUrl: `/images/uploads/${req.file.filename}` });
   })
 );
@@ -165,6 +170,9 @@ router.post(
 
     if (!name || !categoryId || !description || !Number.isFinite(price) || price <= 0 || !weight) {
       throw new HttpError(400, 'Name, category, description, valid price, and weight are required.');
+    }
+    if (compareAtPrice !== null && (!Number.isFinite(compareAtPrice) || compareAtPrice <= 0)) {
+      throw new HttpError(400, 'Compare-at price must be a positive number.');
     }
     if (!Number.isInteger(stock) || stock < 0) {
       throw new HttpError(400, 'Stock must be a non-negative integer.');
@@ -248,11 +256,20 @@ router.put(
     if (!name || !description || !Number.isFinite(price) || price <= 0 || !weight) {
       throw new HttpError(400, 'Invalid product details.');
     }
+    if (compareAtPrice !== null && (!Number.isFinite(compareAtPrice) || compareAtPrice <= 0)) {
+      throw new HttpError(400, 'Compare-at price must be a positive number.');
+    }
     if (!Number.isInteger(stock) || stock < 0) {
       throw new HttpError(400, 'Stock must be a non-negative integer.');
     }
     if (!isSafeImageUrl(imageUrl)) {
       throw new HttpError(400, 'Image URL must be a safe /images/ path or HTTP(S) URL.');
+    }
+    if (categoryId !== cur.category_id) {
+      const [catRows] = await pool.query('SELECT id FROM categories WHERE id = ?', [categoryId]);
+      if (catRows.length === 0) {
+        throw new HttpError(400, 'Selected category does not exist.');
+      }
     }
     const badge = req.body.badge !== undefined ? String(req.body.badge).trim() || null : cur.badge;
     const shelfLife =

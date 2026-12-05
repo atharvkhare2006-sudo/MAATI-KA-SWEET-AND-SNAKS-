@@ -247,4 +247,59 @@ test('XSS javascript: image URLs and unsafe non-image uploads are rejected', asy
     body: fd,
   });
   assert.equal(uploadRes.status, 400);
+
+  // Spoofed fake JPG containing HTML script -> must be rejected by magic bytes check
+  const fakeJpgFd = new FormData();
+  fakeJpgFd.append(
+    'image',
+    new Blob(['<script>alert(1)</script>'], { type: 'image/jpeg' }),
+    'shell.jpg'
+  );
+  const fakeJpgRes = await fetch(`${baseUrl}/api/products/upload-image`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}` },
+    body: fakeJpgFd,
+  });
+  assert.equal(fakeJpgRes.status, 400);
+});
+
+test('SQLi, alg=none JWT, type confusion, and path traversal attacks are blocked', async () => {
+  // 1. SQL injection on login & menu search
+  const sqliLogin = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: "' OR 1=1 -- ", password: "' OR '1'='1" },
+  });
+  assert.equal(sqliLogin.status, 401);
+
+  const sqliSearch = await api("/api/products?search=' UNION SELECT password_hash FROM users --");
+  assert.equal(sqliSearch.status, 200);
+  assert.equal(sqliSearch.data.products.length, 0);
+
+  // 2. Type confusion (NoSQL/object injection shape)
+  const typeConfusion = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: { $ne: '' }, password: ['pass'] },
+  });
+  assert.equal(typeConfusion.status, 400);
+
+  // 3. JWT alg=none forgery
+  const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ id: 1, role: 'admin' })).toString('base64url');
+  const algNoneToken = `${header}.${payload}.`;
+  const algNoneRes = await api('/api/admin/stats', { token: algNoneToken });
+  assert.equal(algNoneRes.status, 401);
+
+  // 4. Malformed JSON does not leak stack trace
+  const badJsonRes = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"email": bad',
+  });
+  assert.equal(badJsonRes.status, 400);
+  const badJsonBody = await badJsonRes.json();
+  assert.equal(badJsonBody.error, 'Malformed JSON request body.');
+
+  // 5. Path traversal on static images route
+  const traversalRes = await fetch(`${baseUrl}/images/../../package.json`);
+  assert.notEqual(traversalRes.status, 200);
 });
