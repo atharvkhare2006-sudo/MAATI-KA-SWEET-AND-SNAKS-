@@ -126,7 +126,7 @@ export default function App() {
 
           <div style={{ marginTop: 'auto', display: 'grid', gap: '0.5rem' }}>
             <a
-              href="http://localhost:5173"
+              href={import.meta.env.VITE_STORE_URL || 'http://localhost:5173'}
               target="_blank"
               rel="noreferrer"
               className="admin-link"

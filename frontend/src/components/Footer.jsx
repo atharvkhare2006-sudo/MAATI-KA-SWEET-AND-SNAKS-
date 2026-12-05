@@ -47,7 +47,11 @@ export default function Footer() {
               <span>100% Pure Vegetarian Kitchen</span>
               <span>Free Delivery Above ₹499</span>
               <span>COD &amp; Razorpay Supported</span>
-              <a href="http://localhost:5174" target="_blank" rel="noreferrer">
+              <a
+                href={import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Kitchen Admin Portal
               </a>
             </div>
