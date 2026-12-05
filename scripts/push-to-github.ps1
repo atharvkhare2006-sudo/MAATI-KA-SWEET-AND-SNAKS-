@@ -23,6 +23,8 @@ if ($status) {
 }
 
 git branch -M main
+git config http.postBuffer 524288000
+git config http.version HTTP/1.1
 
 $existingRemote = git remote get-url origin 2>$null
 if ($LASTEXITCODE -eq 0 -and $existingRemote) {
@@ -32,6 +34,10 @@ if ($LASTEXITCODE -eq 0 -and $existingRemote) {
 }
 
 Write-Host "Pushing main branch to $RepoUrl..." -ForegroundColor Cyan
-git push -u origin main
+cmd /c "git push -u origin main"
+if ($LASTEXITCODE -ne 0) {
+  Write-Error "Git push failed."
+  exit $LASTEXITCODE
+}
 
 Write-Host "Push complete! Now follow docs/DEPLOYMENT.md for Render & Vercel." -ForegroundColor Green
