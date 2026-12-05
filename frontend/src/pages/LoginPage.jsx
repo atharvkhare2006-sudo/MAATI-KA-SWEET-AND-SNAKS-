@@ -8,7 +8,8 @@ export default function LoginPage() {
   const { login } = useAuth();
   const { refreshCart } = useCart();
   const [searchParams] = useSearchParams();
-  const redirect = searchParams.get('redirect') || '/menu';
+  const rawRedirect = searchParams.get('redirect') || '/menu';
+  const redirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/menu';
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');

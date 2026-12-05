@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Package } from 'lucide-react';
+import { ArrowRight, Download, Package } from 'lucide-react';
 import { apiRequest, resolveImageUrl } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { downloadOrderBill } from '../utils/invoice.js';
 
 export default function MyOrdersPage() {
   const { token } = useAuth();
@@ -121,10 +122,20 @@ export default function MyOrdersPage() {
                     ))}
                   </div>
 
-                  <Link to={`/track/${order.order_number}`} className="btn btn-dark btn-sm">
-                    <span>Track Live</span>
-                    <ArrowRight size={15} />
-                  </Link>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => downloadOrderBill(order)}
+                    >
+                      <Download size={15} />
+                      <span>Download Bill</span>
+                    </button>
+                    <Link to={`/track/${order.order_number}`} className="btn btn-dark btn-sm">
+                      <span>Track Live</span>
+                      <ArrowRight size={15} />
+                    </Link>
+                  </div>
                 </div>
               </article>
             ))}

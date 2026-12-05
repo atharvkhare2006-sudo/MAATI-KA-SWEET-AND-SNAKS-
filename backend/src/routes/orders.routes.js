@@ -1,10 +1,17 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import Razorpay from 'razorpay';
 import { pool } from '../config/db.js';
 import { env } from '../config/env.js';
 import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
-import { calculateDeliveryFee, generateOrderNumber } from '../utils/helpers.js';
+import {
+  calculateDeliveryFee,
+  generateOrderNumber,
+  parsePositiveIntId,
+  safeTimingEqualHex,
+} from '../utils/helpers.js';
+import { verifySandboxSignature } from './payments.routes.js';
 
 const router = Router();
 
@@ -32,26 +39,44 @@ router.post(
   '/',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const paymentMethod = req.body.paymentMethod === 'RAZORPAY' ? 'RAZORPAY' : 'COD';
-    const notes = String(req.body.notes || '').trim() || null;
-    const addressId = req.body.addressId ? Number(req.body.addressId) : null;
+    const rawMethod = String(req.body.paymentMethod || 'COD').toUpperCase();
+    const paymentMethod = ['COD', 'UPI_QR', 'RAZORPAY'].includes(rawMethod) ? rawMethod : 'COD';
+    const notes = String(req.body.notes || '').trim().slice(0, 300) || null;
+    const addressId = req.body.addressId ? parsePositiveIntId(req.body.addressId, 'address ID') : null;
     const inlineAddress = req.body.address || null;
-    const razorpayOrderId = req.body.razorpayOrderId || null;
-    const razorpayPaymentId = req.body.razorpayPaymentId || null;
-    const razorpaySignature = req.body.razorpaySignature || null;
+    const razorpayOrderId = req.body.razorpayOrderId ? String(req.body.razorpayOrderId).trim() : null;
+    const razorpayPaymentId = req.body.razorpayPaymentId ? String(req.body.razorpayPaymentId).trim() : null;
+    const razorpaySignature = req.body.razorpaySignature ? String(req.body.razorpaySignature).trim() : null;
+    const sandboxToken = req.body.sandboxToken ? String(req.body.sandboxToken).trim() : null;
+    const upiReferenceId = req.body.upiReferenceId ? String(req.body.upiReferenceId).trim() : null;
+    const upiTransactionId = req.body.upiTransactionId ? String(req.body.upiTransactionId).trim() : null;
+    const upiProofToken = req.body.upiProofToken ? String(req.body.upiProofToken).trim() : null;
+
+    const razorpayConfigured = Boolean(env.razorpay.keyId && env.razorpay.keySecret);
+
+    if (paymentMethod === 'UPI_QR') {
+      if (!upiReferenceId || !upiProofToken || !upiTransactionId || upiTransactionId.length < 6) {
+        throw new HttpError(400, 'Please scan the UPI QR code and enter a valid UPI UTR / Transaction ID (min 6 characters).');
+      }
+    }
 
     if (paymentMethod === 'RAZORPAY') {
       if (!razorpayOrderId || !razorpayPaymentId) {
         throw new HttpError(400, 'Online payment verification details are required.');
       }
-      if (env.razorpay.keyId && env.razorpay.keySecret && razorpaySignature) {
+      if (razorpayConfigured) {
+        if (!razorpaySignature) {
+          throw new HttpError(400, 'Razorpay payment signature is required.');
+        }
         const expected = crypto
           .createHmac('sha256', env.razorpay.keySecret)
           .update(`${razorpayOrderId}|${razorpayPaymentId}`)
           .digest('hex');
-        if (expected !== razorpaySignature) {
-          throw new HttpError(400, 'Invalid Razorpay signature.');
+        if (!safeTimingEqualHex(expected, razorpaySignature)) {
+          throw new HttpError(403, 'Invalid Razorpay signature.');
         }
+      } else if (env.nodeEnv === 'production') {
+        throw new HttpError(503, 'Online payments are disabled in production until Razorpay keys are configured.');
       }
     }
 
@@ -133,6 +158,29 @@ router.post(
 
       const deliveryFee = calculateDeliveryFee(subtotal);
       const totalAmount = subtotal + deliveryFee;
+      const expectedPaise = Math.round(totalAmount * 100);
+
+      if (paymentMethod === 'UPI_QR') {
+        if (!verifySandboxSignature(req.user.id, upiReferenceId, expectedPaise, upiProofToken)) {
+          throw new HttpError(403, 'UPI QR amount expired or cart changed. Please regenerate QR code.');
+        }
+      }
+
+      if (paymentMethod === 'RAZORPAY') {
+        if (razorpayConfigured) {
+          const rzpClient = new Razorpay({
+            key_id: env.razorpay.keyId,
+            key_secret: env.razorpay.keySecret,
+          });
+          const gatewayOrder = await rzpClient.orders.fetch(razorpayOrderId);
+          if (!gatewayOrder || Number(gatewayOrder.amount) !== expectedPaise) {
+            throw new HttpError(403, 'Paid Razorpay order amount does not match cart total.');
+          }
+        } else if (!verifySandboxSignature(req.user.id, razorpayOrderId, expectedPaise, sandboxToken)) {
+          throw new HttpError(403, 'Payment verification failed or cart changed during checkout.');
+        }
+      }
+
       const orderNumber = generateOrderNumber();
 
       const shippingAddressText = [
@@ -143,8 +191,12 @@ router.post(
         .filter(Boolean)
         .join(', ');
 
-      const paymentStatus = paymentMethod === 'RAZORPAY' ? 'PAID' : 'PENDING';
-      const initialStatus = paymentMethod === 'RAZORPAY' ? 'CONFIRMED' : 'PLACED';
+      const paymentStatus =
+        paymentMethod === 'RAZORPAY' || paymentMethod === 'UPI_QR' ? 'PAID' : 'PENDING';
+      const initialStatus =
+        paymentMethod === 'RAZORPAY' || paymentMethod === 'UPI_QR' ? 'CONFIRMED' : 'PLACED';
+      const storedOrderRef = paymentMethod === 'UPI_QR' ? upiReferenceId : razorpayOrderId;
+      const storedPaymentRef = paymentMethod === 'UPI_QR' ? upiTransactionId : razorpayPaymentId;
 
       const [orderResult] = await conn.query(
         `INSERT INTO orders
@@ -164,8 +216,8 @@ router.post(
           totalAmount.toFixed(2),
           paymentMethod,
           paymentStatus,
-          razorpayOrderId,
-          razorpayPaymentId,
+          storedOrderRef,
+          storedPaymentRef,
           initialStatus,
           notes,
         ]
@@ -276,11 +328,58 @@ router.get(
   })
 );
 
+router.post(
+  '/:id/cancel',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const id = parsePositiveIntId(req.params.id, 'order ID');
+    const conn = await pool.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [rows] = await conn.query('SELECT * FROM orders WHERE id = ? FOR UPDATE', [id]);
+      if (rows.length === 0) {
+        throw new HttpError(404, 'Order not found.');
+      }
+
+      const order = rows[0];
+      if (order.user_id !== req.user.id && req.user.role !== 'admin') {
+        throw new HttpError(403, 'You do not have permission to cancel this order.');
+      }
+
+      if (!['PLACED', 'CONFIRMED'].includes(order.status)) {
+        throw new HttpError(400, `Cannot cancel order once it is ${order.status.replaceAll('_', ' ')}.`);
+      }
+
+      const [items] = await conn.query('SELECT product_id, quantity FROM order_items WHERE order_id = ?', [id]);
+      for (const item of items) {
+        if (item.product_id) {
+          await conn.query('UPDATE products SET stock = stock + ? WHERE id = ?', [
+            item.quantity,
+            item.product_id,
+          ]);
+        }
+      }
+
+      await conn.query("UPDATE orders SET status = 'CANCELLED' WHERE id = ?", [id]);
+      await conn.commit();
+
+      const [updated] = await pool.query('SELECT * FROM orders WHERE id = ?', [id]);
+      const [enriched] = await attachItemsToOrders(updated);
+      res.json({ order: enriched });
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+  })
+);
+
 router.get(
   '/:id',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parsePositiveIntId(req.params.id, 'order ID');
     const [rows] = await pool.query('SELECT * FROM orders WHERE id = ?', [id]);
     if (rows.length === 0) {
       throw new HttpError(404, 'Order not found.');

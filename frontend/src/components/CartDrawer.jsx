@@ -2,9 +2,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext.jsx';
 import { resolveImageUrl } from '../api/client.js';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function CartDrawer() {
   const { cart, drawerOpen, setDrawerOpen, updateQuantity, removeItem } = useCart();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   if (!drawerOpen) return null;
@@ -31,7 +33,7 @@ export default function CartDrawer() {
         <div className="drawer-head">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <ShoppingBag size={20} strokeWidth={1.9} />
-            <h2 style={{ fontSize: '1.25rem' }}>Your Sweet Bag ({cart.itemCount})</h2>
+            <h2 style={{ fontSize: '1.25rem' }}>{t.bagTitle} ({cart.itemCount})</h2>
           </div>
           <button
             type="button"
@@ -47,7 +49,7 @@ export default function CartDrawer() {
           {cart.items.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '3rem 1rem' }}>
               <p style={{ color: 'var(--ink-secondary)', marginBottom: '1.2rem' }}>
-                Your bag is waiting for fresh Ukadiche Modak, Puran Poli, or crunchy Bhajani Chakli.
+                {t.bagEmpty}
               </p>
               <Link
                 to="/menu"
@@ -180,13 +182,13 @@ export default function CartDrawer() {
           <div className="drawer-foot">
             <div style={{ display: 'grid', gap: '0.4rem', marginBottom: '1rem', fontSize: '0.92rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--ink-secondary)' }}>Subtotal</span>
+                <span style={{ color: 'var(--ink-secondary)' }}>{t.subtotal}</span>
                 <span className="tabular-nums">₹{cart.subtotal.toFixed(0)}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--ink-secondary)' }}>Delivery</span>
+                <span style={{ color: 'var(--ink-secondary)' }}>{t.delivery}</span>
                 <span className="tabular-nums">
-                  {cart.deliveryFee === 0 ? 'Free' : `₹${cart.deliveryFee.toFixed(0)}`}
+                  {cart.deliveryFee === 0 ? t.free : `₹${cart.deliveryFee.toFixed(0)}`}
                 </span>
               </div>
               <div
@@ -199,7 +201,7 @@ export default function CartDrawer() {
                   fontWeight: 700,
                 }}
               >
-                <span>Total</span>
+                <span>{t.total}</span>
                 <span className="tabular-nums">₹{cart.totalAmount.toFixed(0)}</span>
               </div>
             </div>
@@ -210,10 +212,10 @@ export default function CartDrawer() {
                 className="btn btn-secondary"
                 onClick={() => setDrawerOpen(false)}
               >
-                View Cart
+                {t.viewCartBtn}
               </Link>
               <button type="button" className="btn btn-primary" onClick={handleCheckout}>
-                <span>Checkout</span>
+                <span>{t.checkoutBtn}</span>
                 <ArrowRight size={16} />
               </button>
             </div>

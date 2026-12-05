@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, PackageCheck, ShoppingBag, User, X } from 'lucide-react';
+import { Languages, LogOut, Menu, PackageCheck, ShoppingBag, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { cart, setDrawerOpen } = useCart();
+  const { lang, toggleLang, t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -36,34 +38,54 @@ export default function Navbar() {
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             onClick={() => setMobileOpen(false)}
           >
-            Home
+            {t.navHome}
           </NavLink>
           <NavLink
             to="/menu"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             onClick={() => setMobileOpen(false)}
           >
-            Menu
+            {t.navMenu}
           </NavLink>
           <NavLink
             to="/track"
             className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
             onClick={() => setMobileOpen(false)}
           >
-            Track Order
+            {t.navTrack}
           </NavLink>
           {user && (
-            <NavLink
-              to="/orders"
-              className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-              onClick={() => setMobileOpen(false)}
-            >
-              My Orders
-            </NavLink>
+            <>
+              <NavLink
+                to="/orders"
+                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                onClick={() => setMobileOpen(false)}
+              >
+                {t.navOrders}
+              </NavLink>
+              <button
+                type="button"
+                className="nav-link mobile-only-signout"
+                onClick={handleLogout}
+              >
+                {t.navSignOut}
+              </button>
+            </>
           )}
         </nav>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm lang-toggle-btn"
+            onClick={toggleLang}
+            title={lang === 'en' ? 'Translate UI to Hindi' : 'Switch back to English'}
+            aria-label={lang === 'en' ? 'Translate UI to Hindi' : 'Switch back to English'}
+          >
+            <Languages size={15} />
+            <span>{lang === 'en' ? 'हिं' : 'EN'}</span>
+          </button>
+
           <button
             type="button"
             className="cart-trigger"
@@ -71,7 +93,7 @@ export default function Navbar() {
             aria-label={`Open shopping bag with ${cart.itemCount} items`}
           >
             <ShoppingBag size={18} strokeWidth={1.9} />
-            <span>Bag</span>
+            <span className="cart-trigger-label">{t.navBag}</span>
             <span className="cart-count-pill tabular-nums">{cart.itemCount}</span>
           </button>
 
@@ -87,7 +109,7 @@ export default function Navbar() {
               </Link>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="btn btn-ghost btn-sm desktop-only-signout"
                 onClick={handleLogout}
                 title="Sign out"
                 aria-label="Sign out"
@@ -98,7 +120,7 @@ export default function Navbar() {
           ) : (
             <Link to="/login" className="btn btn-dark btn-sm">
               <User size={16} />
-              <span>Sign In</span>
+              <span>{t.navSignIn}</span>
             </Link>
           )}
 

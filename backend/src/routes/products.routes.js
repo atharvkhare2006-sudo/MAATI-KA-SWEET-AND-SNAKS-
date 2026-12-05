@@ -6,18 +6,22 @@ import multer from 'multer';
 import { pool } from '../config/db.js';
 import { optionalAuth, requireAdmin, requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
-import { slugify } from '../utils/helpers.js';
+import { isSafeImageUrl, parsePositiveIntId, slugify } from '../utils/helpers.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const uploadsDir = path.resolve(__dirname, '../../public/images/uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
+const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, uploadsDir),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || '.png') || '.png';
-    const base = slugify(path.basename(file.originalname || 'item', ext)) || 'item';
+    const rawExt = path.extname(file.originalname || '').toLowerCase();
+    const ext = ALLOWED_IMAGE_EXT.has(rawExt) ? rawExt : '.jpg';
+    const base = slugify(path.basename(file.originalname || 'item', rawExt)) || 'item';
     cb(null, `${base}-${Date.now()}${ext}`);
   },
 });
@@ -26,8 +30,9 @@ const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    if (!file.mimetype.startsWith('image/')) {
-      return cb(new HttpError(400, 'Only image files are allowed.'));
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!ALLOWED_IMAGE_MIME.has(file.mimetype) || !ALLOWED_IMAGE_EXT.has(ext)) {
+      return cb(new HttpError(400, 'Only JPG, PNG, and WebP images are allowed.'));
     }
     return cb(null, true);
   },
@@ -151,7 +156,7 @@ router.post(
         : null;
     const weight = String(req.body.weight || '').trim();
     const stock = Number(req.body.stock ?? 50);
-    const imageUrl = String(req.body.image_url || '').trim() || '/images/modak.png';
+    const imageUrl = String(req.body.image_url || '').trim() || '/images/modak.jpg';
     const badge = String(req.body.badge || '').trim() || null;
     const shelfLife = String(req.body.shelf_life || '').trim() || null;
     const ingredients = String(req.body.ingredients || '').trim() || null;
@@ -160,6 +165,12 @@ router.post(
 
     if (!name || !categoryId || !description || !Number.isFinite(price) || price <= 0 || !weight) {
       throw new HttpError(400, 'Name, category, description, valid price, and weight are required.');
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new HttpError(400, 'Stock must be a non-negative integer.');
+    }
+    if (!isSafeImageUrl(imageUrl)) {
+      throw new HttpError(400, 'Image URL must be a safe /images/ path or HTTP(S) URL.');
     }
 
     const [catRows] = await pool.query('SELECT id FROM categories WHERE id = ?', [categoryId]);
@@ -212,7 +223,7 @@ router.put(
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parsePositiveIntId(req.params.id, 'product ID');
     const [existing] = await pool.query('SELECT * FROM products WHERE id = ?', [id]);
     if (existing.length === 0) {
       throw new HttpError(404, 'Product not found.');
@@ -233,6 +244,16 @@ router.put(
     const weight = req.body.weight !== undefined ? String(req.body.weight).trim() : cur.weight;
     const stock = req.body.stock !== undefined ? Number(req.body.stock) : cur.stock;
     const imageUrl = req.body.image_url !== undefined ? String(req.body.image_url).trim() : cur.image_url;
+
+    if (!name || !description || !Number.isFinite(price) || price <= 0 || !weight) {
+      throw new HttpError(400, 'Invalid product details.');
+    }
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new HttpError(400, 'Stock must be a non-negative integer.');
+    }
+    if (!isSafeImageUrl(imageUrl)) {
+      throw new HttpError(400, 'Image URL must be a safe /images/ path or HTTP(S) URL.');
+    }
     const badge = req.body.badge !== undefined ? String(req.body.badge).trim() || null : cur.badge;
     const shelfLife =
       req.body.shelf_life !== undefined ? String(req.body.shelf_life).trim() || null : cur.shelf_life;
@@ -284,7 +305,7 @@ router.delete(
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parsePositiveIntId(req.params.id, 'product ID');
     const [result] = await pool.query('DELETE FROM products WHERE id = ?', [id]);
     if (result.affectedRows === 0) {
       throw new HttpError(404, 'Product not found.');

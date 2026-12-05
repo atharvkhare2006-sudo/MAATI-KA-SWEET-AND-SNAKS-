@@ -12,7 +12,8 @@ import addressesRoutes from './routes/addresses.routes.js';
 import ordersRoutes from './routes/orders.routes.js';
 import paymentsRoutes from './routes/payments.routes.js';
 import adminRoutes from './routes/admin.routes.js';
-import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createRateLimiter } from './middleware/rateLimit.js';
+import { errorHandler, HttpError, notFoundHandler } from './middleware/errorHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,21 +21,45 @@ const __dirname = path.dirname(__filename);
 export function createApp() {
   const app = express();
 
+  app.disable('x-powered-by');
+
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+  });
+
   app.use(
     cors({
       origin: (origin, callback) => {
         if (!origin) return callback(null, true);
-        if (env.corsOrigins.includes(origin) || env.corsOrigins.includes('*')) {
+        if (env.corsOrigins.includes('*') || env.corsOrigins.includes(origin)) {
           return callback(null, true);
         }
-        return callback(null, true); // Allow preview deployments gracefully; restrict via CORS_ORIGINS if needed
+        return callback(new HttpError(403, 'CORS origin is not allowed.'));
       },
       credentials: true,
     })
   );
 
-  app.use(express.json({ limit: '2mb' }));
-  app.use(express.urlencoded({ extended: true }));
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+  const authRateLimiter = createRateLimiter({
+    name: 'auth',
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    message: 'Too many authentication attempts. Please wait 15 minutes and try again.',
+  });
+
+  const trackRateLimiter = createRateLimiter({
+    name: 'track',
+    windowMs: 5 * 60 * 1000,
+    max: 120,
+    message: 'Too many order lookup requests. Please wait a moment.',
+  });
 
   // Serve product photos and admin uploads
   app.use('/images', express.static(path.resolve(__dirname, '../public/images')));
@@ -47,6 +72,11 @@ export function createApp() {
       res.status(503).json({ ok: false, database: 'disconnected', error: error.message });
     }
   });
+
+  app.use('/api/auth/login', authRateLimiter);
+  app.use('/api/auth/admin-login', authRateLimiter);
+  app.use('/api/auth/signup', authRateLimiter);
+  app.use('/api/orders/track', trackRateLimiter);
 
   app.use('/api/auth', authRoutes);
   app.use('/api/categories', categoriesRoutes);

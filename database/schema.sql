@@ -130,7 +130,7 @@ CREATE TABLE orders (
   subtotal DECIMAL(10, 2) NOT NULL,
   delivery_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
   total_amount DECIMAL(10, 2) NOT NULL,
-  payment_method ENUM('COD', 'RAZORPAY') NOT NULL DEFAULT 'COD',
+  payment_method ENUM('COD', 'UPI_QR', 'RAZORPAY') NOT NULL DEFAULT 'COD',
   payment_status ENUM('PENDING', 'PAID', 'FAILED') NOT NULL DEFAULT 'PENDING',
   razorpay_order_id VARCHAR(120) DEFAULT NULL,
   razorpay_payment_id VARCHAR(120) DEFAULT NULL,

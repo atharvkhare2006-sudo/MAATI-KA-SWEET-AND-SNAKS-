@@ -173,6 +173,12 @@ export default function OrdersManagerPage() {
                     {order.shipping_address}
                     <br />
                     Payment: <strong>{order.payment_method}</strong> ({order.payment_status})
+                    {order.razorpay_payment_id && (
+                      <>
+                        <br />
+                        Ref / UTR: <code className="tabular-nums">{order.razorpay_payment_id}</code>
+                      </>
+                    )}
                     {order.notes && (
                       <>
                         <br />

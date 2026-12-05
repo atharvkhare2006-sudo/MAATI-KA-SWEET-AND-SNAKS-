@@ -3,8 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import ProductCard from '../components/ProductCard.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function MenuPage() {
+  const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = searchParams.get('category') || 'all';
 
@@ -53,8 +55,8 @@ export default function MenuPage() {
       <div className="container">
         <div className="section-header" style={{ marginBottom: '1.5rem' }}>
           <div>
-            <h1>Full Sweet &amp; Snack Menu</h1>
-            <p>Browse every handcrafted sweet, crunchy namkeen, and fasting specialty.</p>
+            <h1>{t.menuTitle}</h1>
+            <p>{t.menuDesc}</p>
           </div>
         </div>
 
@@ -74,7 +76,7 @@ export default function MenuPage() {
               type="search"
               className="input"
               style={{ paddingLeft: '2.6rem' }}
-              placeholder="Search modak, puran poli, chakli, chivda, ghee..."
+              placeholder={t.searchPlaceholder}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search sweets and snacks"
@@ -103,7 +105,7 @@ export default function MenuPage() {
             className={`filter-pill ${selectedCategory === 'all' ? 'active' : ''}`}
             onClick={() => selectCategory('all')}
           >
-            All Categories
+            {t.allCategories}
           </button>
           {categories.map((cat) => (
             <button

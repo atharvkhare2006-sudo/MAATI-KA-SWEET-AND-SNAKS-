@@ -4,6 +4,7 @@ import { ArrowRight, Flame, PackageCheck, ShieldCheck, Sparkles } from 'lucide-r
 import { apiRequest, resolveImageUrl } from '../api/client.js';
 import ProductCard from '../components/ProductCard.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function HomePage() {
   const [categories, setCategories] = useState([]);
@@ -12,6 +13,7 @@ export default function HomePage() {
   const [trackCode, setTrackCode] = useState('');
   const [loading, setLoading] = useState(true);
   const { addToCart } = useCart();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -42,14 +44,11 @@ export default function HomePage() {
       <section className="hero-band">
         <div className="container hero-grid">
           <div className="hero-copy">
-            <h1>Hand-crafted Mithai &amp; Crunchy Namkeen</h1>
-            <p>
-              Steamed Ukadiche Modak, ghee-brushed Puran Poli, crisp Bhajani Chakli, and light-roast
-              Nashik Poha Chivda prepared in small morning batches with pure A2 cow ghee.
-            </p>
+            <h1>{t.heroTitle}</h1>
+            <p>{t.heroDesc}</p>
             <div className="hero-cta-row">
               <Link to="/menu" className="btn btn-primary">
-                <span>Explore Full Menu</span>
+                <span>{t.heroExplore}</span>
                 <ArrowRight size={17} />
               </Link>
               {signatureModak && (
@@ -58,23 +57,25 @@ export default function HomePage() {
                   className="btn btn-secondary"
                   onClick={() => addToCart(signatureModak, 1)}
                 >
-                  <span>Order {signatureModak.name} · ₹{Number(signatureModak.price).toFixed(0)}</span>
+                  <span>
+                    {t.heroOrder} {signatureModak.name} · ₹{Number(signatureModak.price).toFixed(0)}
+                  </span>
                 </button>
               )}
             </div>
 
             <div className="hero-ledger">
               <div>
-                <strong className="tabular-nums">12 Specialties</strong>
-                <span>Steamed, roasted &amp; hand-rolled</span>
+                <strong className="tabular-nums">{t.heroSpecialties}</strong>
+                <span>{t.heroSpecialtiesSub}</span>
               </div>
               <div>
-                <strong className="tabular-nums">₹499+ Free</strong>
-                <span>Same-day kitchen dispatch</span>
+                <strong className="tabular-nums">{t.heroFreeDelivery}</strong>
+                <span>{t.heroFreeDeliverySub}</span>
               </div>
               <div>
-                <strong>COD + Online</strong>
-                <span>Live status tracking on every box</span>
+                <strong>{t.heroPayTrack}</strong>
+                <span>{t.heroPayTrackSub}</span>
               </div>
             </div>
           </div>
@@ -90,13 +91,15 @@ export default function HomePage() {
             {signatureModak && (
               <div className="hero-batch-dock">
                 <div>
-                  <strong>Today&apos;s Morning Batch: {signatureModak.name}</strong>
+                  <strong>
+                    {t.heroBatchPrefix} {signatureModak.name}
+                  </strong>
                   <span>
                     {signatureModak.weight} · {signatureModak.shelf_life}
                   </span>
                 </div>
                 <Link to={`/product/${signatureModak.slug}`} className="btn btn-dark btn-sm">
-                  Inspect Pack
+                  {t.heroInspectPack}
                 </Link>
               </div>
             )}
@@ -109,11 +112,11 @@ export default function HomePage() {
         <div className="container">
           <div className="section-header">
             <div>
-              <h2>Shop by Kitchen Craft</h2>
-              <p>Four distinct traditions prepared without palm oil or artificial essence.</p>
+              <h2>{t.catTitle}</h2>
+              <p>{t.catDesc}</p>
             </div>
             <Link to="/menu" className="btn btn-secondary btn-sm">
-              View All Items
+              {t.viewAll}
             </Link>
           </div>
 
@@ -141,8 +144,8 @@ export default function HomePage() {
         <div className="container">
           <div className="section-header">
             <div>
-              <h2>Kitchen Bestsellers</h2>
-              <p>Filter our freshest batches and add straight to your bag.</p>
+              <h2>{t.bestTitle}</h2>
+              <p>{t.bestDesc}</p>
             </div>
           </div>
 
@@ -153,7 +156,7 @@ export default function HomePage() {
                 className={`filter-pill ${activeFilter === 'all' ? 'active' : ''}`}
                 onClick={() => setActiveFilter('all')}
               >
-                Chef&apos;s Favorites
+                {t.chefFav}
               </button>
               {categories.map((cat) => (
                 <button
@@ -167,7 +170,7 @@ export default function HomePage() {
               ))}
             </div>
             <Link to="/menu" className="btn btn-ghost btn-sm">
-              Browse all {products.length} items <ArrowRight size={15} />
+              {t.browseAll} ({products.length}) <ArrowRight size={15} />
             </Link>
           </div>
 
@@ -220,27 +223,24 @@ export default function HomePage() {
         <div className="container kiln-grid">
           <div>
             <h2 style={{ fontSize: 'clamp(1.9rem, 3.2vw, 2.75rem)', marginBottom: '0.85rem' }}>
-              Track Your Kitchen Order Live
+              {t.trackTitle}
             </h2>
-            <p>
-              Enter your Maati Ka order code to see real-time progress from kitchen preparation to
-              doorstep delivery.
-            </p>
+            <p>{t.trackDesc}</p>
             <form className="track-quick-form" onSubmit={handleQuickTrack}>
               <input
                 type="text"
                 value={trackCode}
                 onChange={(e) => setTrackCode(e.target.value)}
-                placeholder="Enter order code, e.g. MK-261205-1001"
+                placeholder={t.trackPlaceholder}
                 aria-label="Order tracking code"
               />
               <button type="submit" className="btn btn-primary">
-                Track Status
+                {t.trackBtn}
               </button>
             </form>
             <div style={{ marginTop: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
               <span style={{ fontSize: '0.85rem', color: 'var(--ink-inverse-soft)' }}>
-                Try sample order:
+                {t.trySample}
               </span>
               <button
                 type="button"

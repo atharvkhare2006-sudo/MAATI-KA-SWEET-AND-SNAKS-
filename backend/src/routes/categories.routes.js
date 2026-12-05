@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { pool } from '../config/db.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
-import { slugify } from '../utils/helpers.js';
+import { parsePositiveIntId, slugify } from '../utils/helpers.js';
 
 const router = Router();
 
@@ -54,7 +54,7 @@ router.put(
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parsePositiveIntId(req.params.id, 'category ID');
     const [existing] = await pool.query('SELECT * FROM categories WHERE id = ?', [id]);
     if (existing.length === 0) {
       throw new HttpError(404, 'Category not found.');
@@ -84,7 +84,7 @@ router.delete(
   requireAuth,
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parsePositiveIntId(req.params.id, 'category ID');
     const [products] = await pool.query('SELECT COUNT(*) AS cnt FROM products WHERE category_id = ?', [id]);
     if (products[0].cnt > 0) {
       throw new HttpError(

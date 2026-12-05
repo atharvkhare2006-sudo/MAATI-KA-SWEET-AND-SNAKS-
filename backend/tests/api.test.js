@@ -220,6 +220,7 @@ test('Razorpay sandbox checkout and Admin product CRUD work end-to-end', async (
     body: {
       razorpay_order_id: rzpOrder.data.orderId,
       razorpay_payment_id: 'pay_demo_test_1',
+      sandboxToken: rzpOrder.data.sandboxToken,
       simulated: true,
     },
   });
@@ -234,6 +235,7 @@ test('Razorpay sandbox checkout and Admin product CRUD work end-to-end', async (
       paymentMethod: 'RAZORPAY',
       razorpayOrderId: rzpOrder.data.orderId,
       razorpayPaymentId: 'pay_demo_test_1',
+      sandboxToken: rzpOrder.data.sandboxToken,
     },
   });
   assert.equal(rzpCheckout.status, 201);
@@ -246,4 +248,50 @@ test('Razorpay sandbox checkout and Admin product CRUD work end-to-end', async (
     token: adminToken,
   });
   assert.equal(del.status, 200);
+});
+
+test('Dynamic UPI QR generates exact locked bill amount and completes order cleanly', async () => {
+  const login = await api('/api/auth/login', {
+    method: 'POST',
+    body: { email: 'aarav@maatika.in', password: 'Sweet@123' },
+  });
+  const token = login.data.token;
+
+  const prodRes = await api('/api/products');
+  const puranPoli = prodRes.data.products.find((p) => p.slug === 'shahi-puran-poli');
+  assert.ok(puranPoli);
+
+  await api('/api/cart', {
+    method: 'POST',
+    token,
+    body: { productId: puranPoli.id, quantity: 1 },
+  });
+
+  // 240 + 40 delivery = 280.00 exact
+  const qrRes = await api('/api/payments/upi/create-qr', {
+    method: 'POST',
+    token,
+  });
+  assert.equal(qrRes.status, 200);
+  assert.equal(qrRes.data.amount, 280);
+  assert.ok(qrRes.data.upiUri.includes('am=280.00'));
+  assert.ok(qrRes.data.qrDataUrl.startsWith('data:image/png;base64,'));
+
+  const addrs = await api('/api/addresses', { token });
+  const orderRes = await api('/api/orders', {
+    method: 'POST',
+    token,
+    body: {
+      addressId: addrs.data.addresses[0].id,
+      paymentMethod: 'UPI_QR',
+      upiReferenceId: qrRes.data.referenceId,
+      upiTransactionId: 'UTR433912884501',
+      upiProofToken: qrRes.data.upiProofToken,
+    },
+  });
+  assert.equal(orderRes.status, 201);
+  assert.equal(orderRes.data.order.payment_method, 'UPI_QR');
+  assert.equal(orderRes.data.order.payment_status, 'PAID');
+  assert.equal(Number(orderRes.data.order.total_amount), 280);
+  assert.equal(orderRes.data.order.razorpay_payment_id, 'UTR433912884501');
 });

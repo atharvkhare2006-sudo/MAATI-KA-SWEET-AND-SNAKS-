@@ -2,9 +2,11 @@ import { Link } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag } from 'lucide-react';
 import { resolveImageUrl } from '../api/client.js';
 import { useCart } from '../context/CartContext.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function ProductCard({ product }) {
   const { addToCart, updateQuantity, getProductQty } = useCart();
+  const { t } = useLanguage();
   const inCart = getProductQty(product.id);
   const outOfStock = product.stock <= 0 || !product.is_available;
 
@@ -69,7 +71,7 @@ export default function ProductCard({ product }) {
               onClick={() => addToCart(product, 1)}
             >
               <ShoppingBag size={15} />
-              <span>Add</span>
+              <span>{t.addToBag}</span>
             </button>
           )}
         </div>

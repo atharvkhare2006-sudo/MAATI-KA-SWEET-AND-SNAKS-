@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider, useCart } from './context/CartContext.jsx';
+import { LanguageProvider } from './context/LanguageContext.jsx';
 import Navbar from './components/Navbar.jsx';
 import CartDrawer from './components/CartDrawer.jsx';
 import Footer from './components/Footer.jsx';
@@ -29,30 +30,32 @@ function ToastDisplay() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <CartProvider>
-          <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-            <Navbar />
-            <div style={{ flex: 1 }}>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/menu" element={<MenuPage />} />
-                <Route path="/product/:slug" element={<ProductDetailPage />} />
-                <Route path="/cart" element={<CartPage />} />
-                <Route path="/checkout" element={<CheckoutPage />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/signup" element={<SignupPage />} />
-                <Route path="/orders" element={<MyOrdersPage />} />
-                <Route path="/track" element={<TrackOrderPage />} />
-                <Route path="/track/:orderNumber" element={<TrackOrderPage />} />
-              </Routes>
+      <LanguageProvider>
+        <AuthProvider>
+          <CartProvider>
+            <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+              <Navbar />
+              <div style={{ flex: 1 }}>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/menu" element={<MenuPage />} />
+                  <Route path="/product/:slug" element={<ProductDetailPage />} />
+                  <Route path="/cart" element={<CartPage />} />
+                  <Route path="/checkout" element={<CheckoutPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/signup" element={<SignupPage />} />
+                  <Route path="/orders" element={<MyOrdersPage />} />
+                  <Route path="/track" element={<TrackOrderPage />} />
+                  <Route path="/track/:orderNumber" element={<TrackOrderPage />} />
+                </Routes>
+              </div>
+              <Footer />
+              <CartDrawer />
+              <ToastDisplay />
             </div>
-            <Footer />
-            <CartDrawer />
-            <ToastDisplay />
-          </div>
-        </CartProvider>
-      </AuthProvider>
+          </CartProvider>
+        </AuthProvider>
+      </LanguageProvider>
     </BrowserRouter>
   );
 }

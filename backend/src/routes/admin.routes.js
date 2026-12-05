@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { pool } from '../config/db.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
-import { ORDER_STATUSES } from '../utils/helpers.js';
+import { ORDER_STATUSES, parsePositiveIntId } from '../utils/helpers.js';
 
 const router = Router();
 
@@ -104,7 +104,7 @@ router.get(
 router.patch(
   '/orders/:id/status',
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parsePositiveIntId(req.params.id, 'order ID');
     const status = String(req.body.status || '').trim().toUpperCase();
 
     if (!ORDER_STATUSES.includes(status)) {

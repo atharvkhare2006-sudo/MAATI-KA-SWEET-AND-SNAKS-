@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Banknote, CheckCircle2, CreditCard, MapPin, Plus, ShieldCheck } from 'lucide-react';
+import { Banknote, CheckCircle2, CreditCard, MapPin, Plus, QrCode, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -19,6 +20,7 @@ function loadRazorpayScript() {
 export default function CheckoutPage() {
   const { user, token } = useAuth();
   const { cart, refreshCart, showToast } = useCart();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [addresses, setAddresses] = useState([]);
@@ -30,6 +32,8 @@ export default function CheckoutPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sandboxModal, setSandboxModal] = useState(null);
+  const [upiQrModal, setUpiQrModal] = useState(null);
+  const [upiUtr, setUpiUtr] = useState('');
 
   const [newAddress, setNewAddress] = useState({
     label: 'Home',
@@ -118,6 +122,17 @@ export default function CheckoutPage() {
         return;
       }
 
+      if (paymentMethod === 'UPI_QR') {
+        const qrData = await apiRequest('/api/payments/upi/create-qr', {
+          method: 'POST',
+          token,
+        });
+        setUpiUtr('');
+        setUpiQrModal(qrData);
+        setSubmitting(false);
+        return;
+      }
+
       // Step 6: Razorpay Online Payment flow (live key or local test sandbox)
       const rzpOrder = await apiRequest('/api/payments/razorpay/create-order', {
         method: 'POST',
@@ -191,6 +206,7 @@ export default function CheckoutPage() {
         body: {
           razorpay_order_id: sandboxModal.orderId,
           razorpay_payment_id: fakePaymentId,
+          sandboxToken: sandboxModal.sandboxToken,
           simulated: true,
         },
       });
@@ -198,7 +214,31 @@ export default function CheckoutPage() {
       await finalizeOrder({
         razorpayOrderId: sandboxModal.orderId,
         razorpayPaymentId: fakePaymentId,
+        sandboxToken: sandboxModal.sandboxToken,
       });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function confirmUpiPayment(e) {
+    e.preventDefault();
+    if (!upiQrModal) return;
+    if (upiUtr.trim().length < 6) {
+      setError('Please enter your 12-digit UPI UTR / Transaction Reference ID.');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+    try {
+      await finalizeOrder({
+        upiReferenceId: upiQrModal.referenceId,
+        upiTransactionId: upiUtr.trim(),
+        upiProofToken: upiQrModal.upiProofToken,
+      });
+      setUpiQrModal(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -212,7 +252,7 @@ export default function CheckoutPage() {
     <main className="section-block">
       <div className="container">
         <h1 style={{ fontSize: 'clamp(2rem, 3.5vw, 2.8rem)', marginBottom: '1.5rem' }}>
-          Checkout &amp; Delivery
+          {t.checkoutTitle}
         </h1>
 
         {error && (
@@ -250,7 +290,7 @@ export default function CheckoutPage() {
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
                     <MapPin size={20} color="var(--accent-terracotta)" />
-                    <h2 style={{ fontSize: '1.35rem' }}>1. Delivery Address</h2>
+                    <h2 style={{ fontSize: '1.35rem' }}>{t.stepAddress}</h2>
                   </div>
                   <button
                     type="button"
@@ -417,7 +457,7 @@ export default function CheckoutPage() {
 
               {/* Payment Method (Step 6: COD + Razorpay) */}
               <section className="panel">
-                <h2 style={{ fontSize: '1.35rem', marginBottom: '1rem' }}>2. Payment Method</h2>
+                <h2 style={{ fontSize: '1.35rem', marginBottom: '1rem' }}>{t.stepPayment}</h2>
                 <div style={{ display: 'grid', gap: '0.85rem' }}>
                   <label
                     style={{
@@ -442,6 +482,33 @@ export default function CheckoutPage() {
                       <strong>Cash on Delivery (COD)</strong>
                       <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
                         Pay via cash or doorstep UPI scan when your sweets arrive.
+                      </p>
+                    </div>
+                  </label>
+
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.85rem',
+                      padding: '1rem',
+                      borderRadius: 'var(--radius-sm)',
+                      border: `1.5px solid ${paymentMethod === 'UPI_QR' ? 'var(--accent-terracotta)' : 'var(--border-hairline)'}`,
+                      background: paymentMethod === 'UPI_QR' ? '#fdf4f1' : 'var(--bg-canvas)',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      checked={paymentMethod === 'UPI_QR'}
+                      onChange={() => setPaymentMethod('UPI_QR')}
+                    />
+                    <QrCode size={22} color="var(--accent-terracotta)" />
+                    <div>
+                      <strong>Dynamic UPI QR Code (Exact Locked Bill Amount)</strong>
+                      <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
+                        Scan with GPay, PhonePe, or Paytm — auto-locks exact ₹{cart.totalAmount.toFixed(0)} bill.
                       </p>
                     </div>
                   </label>
@@ -560,6 +627,8 @@ export default function CheckoutPage() {
                     ? 'Processing Order...'
                     : paymentMethod === 'COD'
                     ? `Place COD Order · ₹${cart.totalAmount.toFixed(0)}`
+                    : paymentMethod === 'UPI_QR'
+                    ? `Generate Exact ₹${cart.totalAmount.toFixed(0)} UPI QR`
                     : `Pay ₹${cart.totalAmount.toFixed(0)} Online`}
                 </span>
               </button>
@@ -567,6 +636,103 @@ export default function CheckoutPage() {
           </div>
         )}
       </div>
+
+      {/* Dynamic Exact-Amount UPI QR Modal */}
+      {upiQrModal && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Scan UPI QR code">
+          <div className="modal-card" style={{ textAlign: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+              <h3 style={{ fontSize: '1.35rem' }}>Scan to Pay Exact Bill</h3>
+              <span className="status-badge status-DELIVERED tabular-nums">
+                ₹{Number(upiQrModal.amount).toFixed(2)}
+              </span>
+            </div>
+
+            <p style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', marginBottom: '1rem' }}>
+              Locked to exact order total via NPCI UPI QR (GPay / PhonePe / Paytm). Neither less nor more can be paid.
+            </p>
+
+            <div
+              style={{
+                display: 'inline-block',
+                padding: '0.85rem',
+                background: '#FFFFFF',
+                border: '1px solid var(--border-strong)',
+                borderRadius: 'var(--radius-md)',
+                marginBottom: '0.85rem',
+              }}
+            >
+              <img
+                src={upiQrModal.qrDataUrl}
+                alt={`UPI QR code locked for ₹${Number(upiQrModal.amount).toFixed(2)}`}
+                style={{ width: '210px', height: '210px', marginInline: 'auto' }}
+              />
+            </div>
+
+            <div
+              style={{
+                background: 'var(--bg-warm)',
+                padding: '0.7rem 0.95rem',
+                borderRadius: 'var(--radius-sm)',
+                fontSize: '0.86rem',
+                marginBottom: '1rem',
+              }}
+            >
+              <div>
+                Payee UPI ID: <strong>{upiQrModal.merchantUpiId}</strong>
+              </div>
+              <div>
+                Locked Amount: <strong className="tabular-nums">₹{Number(upiQrModal.amount).toFixed(2)}</strong>
+              </div>
+              <a
+                href={upiQrModal.upiUri}
+                style={{ color: 'var(--accent-terracotta)', fontWeight: 700, display: 'inline-block', marginTop: '0.3rem' }}
+              >
+                Open directly in UPI App
+              </a>
+            </div>
+
+            <form onSubmit={confirmUpiPayment} style={{ textAlign: 'left' }}>
+              <div className="field-group">
+                <label htmlFor="upi-utr-input">Enter 12-digit UPI UTR / Transaction ID</label>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <input
+                    id="upi-utr-input"
+                    className="input tabular-nums"
+                    required
+                    minLength={6}
+                    placeholder="e.g. 433912884501"
+                    value={upiUtr}
+                    onChange={(e) => setUpiUtr(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => setUpiUtr(`UTR${Date.now().toString().slice(-9)}`)}
+                  >
+                    Demo UTR
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setUpiQrModal(null)}
+                  disabled={submitting}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  <CheckCircle2 size={16} />
+                  <span>{submitting ? 'Confirming...' : 'Confirm & Place Order'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Sandbox Razorpay Modal when live API keys aren't set yet */}
       {sandboxModal && (

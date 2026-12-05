@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, ChefHat, PackageCheck, Search, Truck, XCircle } from 'lucide-react';
+import { CheckCircle2, ChefHat, Download, MessageCircle, PackageCheck, Printer, Search, Truck, XCircle } from 'lucide-react';
 import { apiRequest, resolveImageUrl } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
+import { buildAdminWhatsAppUrl, downloadOrderBill, printOrderBill } from '../utils/invoice.js';
 
 const STAGES = [
-  { key: 'PLACED', label: 'Order Placed', icon: PackageCheck, detail: 'Received at Pune kitchen desk' },
-  { key: 'CONFIRMED', label: 'Confirmed', icon: CheckCircle2, detail: 'Ingredients & batch scheduled' },
-  { key: 'PREPARING', label: 'Preparing Fresh', icon: ChefHat, detail: 'Handcrafted & packed airtight' },
-  { key: 'OUT_FOR_DELIVERY', label: 'Out for Delivery', icon: Truck, detail: 'Dispatched with courier' },
-  { key: 'DELIVERED', label: 'Delivered', icon: CheckCircle2, detail: 'Enjoy fresh Maati Ka mithai!' },
+  { key: 'PLACED', labelKey: 'stagePLACED', icon: PackageCheck, detail: 'Received at Pune kitchen desk' },
+  { key: 'CONFIRMED', labelKey: 'stageCONFIRMED', icon: CheckCircle2, detail: 'Ingredients & batch scheduled' },
+  { key: 'PREPARING', labelKey: 'stagePREPARING', icon: ChefHat, detail: 'Handcrafted & packed airtight' },
+  { key: 'OUT_FOR_DELIVERY', labelKey: 'stageOUT_FOR_DELIVERY', icon: Truck, detail: 'Dispatched with courier' },
+  { key: 'DELIVERED', labelKey: 'stageDELIVERED', icon: CheckCircle2, detail: 'Enjoy fresh Maati Ka mithai!' },
 ];
 
 export default function TrackOrderPage() {
   const { orderNumber } = useParams();
   const { token } = useAuth();
+  const { t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -55,10 +58,10 @@ export default function TrackOrderPage() {
       <div className="container">
         <div style={{ maxWidth: '720px', marginBottom: '2rem' }}>
           <h1 style={{ fontSize: 'clamp(2rem, 3.5vw, 2.8rem)', marginBottom: '0.5rem' }}>
-            Live Order Tracking
+            {t.liveTrackingTitle}
           </h1>
           <p style={{ color: 'var(--ink-secondary)', marginBottom: '1.25rem' }}>
-            Live delivery progress updated directly from our Pune Kitchen Desk.
+            {t.liveTrackingDesc}
           </p>
 
           <form
@@ -100,11 +103,41 @@ export default function TrackOrderPage() {
         </div>
 
         {location.state?.justPlaced && order && (
-          <div className="alert alert-success" style={{ marginBottom: '1.5rem' }}>
-            <CheckCircle2 size={18} />
-            <span>
-              Thank you! Order <strong>{order.order_number}</strong> has been placed cleanly.
+          <div
+            className="alert alert-success"
+            style={{
+              marginBottom: '1.5rem',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.85rem',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+              <CheckCircle2 size={18} />
+              <span>
+                Order <strong>{order.order_number}</strong> placed! Sent directly to Maati Ka Kitchen
+                Admin Desk.
+              </span>
             </span>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-dark btn-sm"
+                onClick={() => downloadOrderBill(order)}
+              >
+                <Download size={15} />
+                <span>Download Bill</span>
+              </button>
+              <a
+                href={buildAdminWhatsAppUrl(order)}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-primary btn-sm"
+              >
+                <MessageCircle size={15} />
+                <span>Send on Admin WhatsApp</span>
+              </a>
+            </div>
           </div>
         )}
 
@@ -166,7 +199,7 @@ export default function TrackOrderPage() {
                         style={{ marginBottom: '0.55rem' }}
                       />
                       <strong style={{ display: 'block', fontSize: '0.96rem', marginBottom: '0.2rem' }}>
-                        {stage.label}
+                        {t[stage.labelKey]}
                       </strong>
                       <span style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
                         {stage.detail}
@@ -255,6 +288,31 @@ export default function TrackOrderPage() {
             </div>
 
             <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => downloadOrderBill(order)}
+              >
+                <Download size={15} />
+                <span>{t.downloadBill}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => printOrderBill(order)}
+              >
+                <Printer size={15} />
+                <span>{t.printBill}</span>
+              </button>
+              <a
+                href={buildAdminWhatsAppUrl(order)}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-dark btn-sm"
+              >
+                <MessageCircle size={15} />
+                <span>{t.whatsappAdmin}</span>
+              </a>
               <Link to="/menu" className="btn btn-secondary btn-sm">
                 Order More Sweets
               </Link>

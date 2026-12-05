@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { pool } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
+import { parsePositiveIntId } from '../utils/helpers.js';
 
 const router = Router();
 
@@ -69,7 +70,7 @@ router.post(
 router.put(
   '/:id',
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parsePositiveIntId(req.params.id, 'address ID');
     const [rows] = await pool.query('SELECT * FROM addresses WHERE id = ? AND user_id = ?', [
       id,
       req.user.id,
@@ -79,6 +80,15 @@ router.put(
     }
 
     const cur = rows[0];
+    const nextName = String(req.body.full_name ?? cur.full_name).trim();
+    const nextPhone = String(req.body.phone ?? cur.phone).trim();
+    const nextStreet = String(req.body.street ?? cur.street).trim();
+    const nextCity = String(req.body.city ?? cur.city).trim();
+    const nextState = String(req.body.state ?? cur.state).trim();
+    const nextPin = String(req.body.pincode ?? cur.pincode).trim();
+    if (!nextName || !nextPhone || !nextStreet || !nextCity || !nextState || !/^\d{6}$/.test(nextPin)) {
+      throw new HttpError(400, 'Valid address fields and 6-digit pincode are required.');
+    }
     const isDefault = req.body.is_default !== undefined ? (req.body.is_default ? 1 : 0) : cur.is_default;
 
     const conn = await pool.getConnection();
@@ -122,7 +132,7 @@ router.put(
 router.delete(
   '/:id',
   asyncHandler(async (req, res) => {
-    const id = Number(req.params.id);
+    const id = parsePositiveIntId(req.params.id, 'address ID');
     const [result] = await pool.query('DELETE FROM addresses WHERE id = ? AND user_id = ?', [
       id,
       req.user.id,

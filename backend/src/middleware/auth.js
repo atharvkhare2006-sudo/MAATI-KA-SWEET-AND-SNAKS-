@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { pool } from '../config/db.js';
 import { env } from '../config/env.js';
 
 export function signToken(user) {
@@ -10,11 +11,11 @@ export function signToken(user) {
       name: user.name,
     },
     env.jwt.secret,
-    { expiresIn: env.jwt.expiresIn }
+    { algorithm: 'HS256', expiresIn: env.jwt.expiresIn }
   );
 }
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization || '';
   if (!authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Authentication required. Please sign in.' });
@@ -22,20 +23,32 @@ export function requireAuth(req, res, next) {
 
   const token = authHeader.slice(7).trim();
   try {
-    const payload = jwt.verify(token, env.jwt.secret);
-    req.user = payload;
+    const payload = jwt.verify(token, env.jwt.secret, { algorithms: ['HS256'] });
+    const [rows] = await pool.query('SELECT id, name, email, phone, role FROM users WHERE id = ?', [
+      payload.id,
+    ]);
+    if (rows.length === 0) {
+      return res.status(401).json({ error: 'Account no longer exists. Please sign in again.' });
+    }
+    req.user = rows[0];
     return next();
   } catch {
     return res.status(401).json({ error: 'Session expired or invalid token. Please sign in again.' });
   }
 }
 
-export function optionalAuth(req, _res, next) {
+export async function optionalAuth(req, _res, next) {
   const authHeader = req.headers.authorization || '';
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     try {
-      req.user = jwt.verify(token, env.jwt.secret);
+      const payload = jwt.verify(token, env.jwt.secret, { algorithms: ['HS256'] });
+      const [rows] = await pool.query('SELECT id, name, email, phone, role FROM users WHERE id = ?', [
+        payload.id,
+      ]);
+      if (rows.length > 0) {
+        req.user = rows[0];
+      }
     } catch {
       // Ignore invalid optional token
     }

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { pool } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
-import { calculateDeliveryFee } from '../utils/helpers.js';
+import { calculateDeliveryFee, parsePositiveIntId } from '../utils/helpers.js';
 
 const router = Router();
 
@@ -50,11 +50,12 @@ router.get(
 router.post(
   '/',
   asyncHandler(async (req, res) => {
-    const productId = Number(req.body.productId || req.body.product_id);
-    const quantity = Math.max(1, Number(req.body.quantity || 1));
+    const productId = parsePositiveIntId(req.body.productId ?? req.body.product_id, 'product ID');
+    const rawQty = req.body.quantity ?? 1;
+    const quantity = Number(rawQty);
 
-    if (!productId) {
-      throw new HttpError(400, 'Product ID is required.');
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+      throw new HttpError(400, 'Quantity must be a whole number between 1 and 100.');
     }
 
     const [products] = await pool.query(
@@ -98,8 +99,10 @@ router.post(
 
     for (const entry of guestItems) {
       const productId = Number(entry.productId || entry.product_id);
-      const qty = Math.max(1, Number(entry.quantity || 1));
-      if (!productId) continue;
+      const qty = Number(entry.quantity || 1);
+      if (!Number.isInteger(productId) || productId <= 0 || !Number.isInteger(qty) || qty < 1 || qty > 100) {
+        continue;
+      }
 
       const [products] = await pool.query(
         'SELECT id, stock, is_available FROM products WHERE id = ?',
@@ -136,8 +139,12 @@ router.post(
 router.put(
   '/:itemId',
   asyncHandler(async (req, res) => {
-    const itemId = Number(req.params.itemId);
+    const itemId = parsePositiveIntId(req.params.itemId, 'cart item ID');
     const quantity = Number(req.body.quantity);
+
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > 100) {
+      throw new HttpError(400, 'Quantity must be an integer between 0 and 100.');
+    }
 
     const [rows] = await pool.query(
       `SELECT ci.id, ci.product_id, p.name, p.stock
@@ -151,14 +158,14 @@ router.put(
       throw new HttpError(404, 'Cart item not found.');
     }
 
-    if (!Number.isFinite(quantity) || quantity <= 0) {
+    if (quantity === 0) {
       await pool.query('DELETE FROM cart WHERE id = ? AND user_id = ?', [itemId, req.user.id]);
     } else {
       if (quantity > rows[0].stock) {
         throw new HttpError(400, `Only ${rows[0].stock} pack(s) of ${rows[0].name} available.`);
       }
       await pool.query('UPDATE cart SET quantity = ? WHERE id = ? AND user_id = ?', [
-        Math.floor(quantity),
+        quantity,
         itemId,
         req.user.id,
       ]);
@@ -172,7 +179,7 @@ router.put(
 router.delete(
   '/:itemId',
   asyncHandler(async (req, res) => {
-    const itemId = Number(req.params.itemId);
+    const itemId = parsePositiveIntId(req.params.itemId, 'cart item ID');
     await pool.query('DELETE FROM cart WHERE id = ? AND user_id = ?', [itemId, req.user.id]);
     const cart = await getFormattedCart(req.user.id);
     res.json(cart);
