@@ -31,7 +31,7 @@ export default function CartPage() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 290px), 1fr))',
               gap: '2rem',
               alignItems: 'start',
             }}
@@ -43,18 +43,18 @@ export default function CartPage() {
                   className="panel"
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: '96px 1fr auto',
-                    gap: '1rem',
+                    gridTemplateColumns: '76px minmax(0, 1fr) auto',
+                    gap: '0.85rem',
                     alignItems: 'center',
-                    padding: '1rem',
+                    padding: '0.9rem',
                   }}
                 >
                   <img
                     src={resolveImageUrl(item.image_url)}
                     alt={item.name}
                     style={{
-                      width: '96px',
-                      height: '84px',
+                      width: '76px',
+                      height: '72px',
                       objectFit: 'cover',
                       borderRadius: 'var(--radius-sm)',
                     }}

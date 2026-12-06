@@ -45,8 +45,14 @@ export default function Footer() {
             <h4>Kitchen Promise</h4>
             <div className="footer-links">
               <span>100% Pure Vegetarian Kitchen</span>
-              <span>Free Delivery Above ₹499</span>
-              <span>COD &amp; Razorpay Supported</span>
+              <span>Free Delivery Above ₹499 · 5% GST Invoice</span>
+              <a
+                href="https://wa.me/919238393961"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Admin WhatsApp: +91 92383 93961
+              </a>
               <a
                 href={import.meta.env.VITE_ADMIN_URL || 'http://localhost:5174'}
                 target="_blank"

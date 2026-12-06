@@ -123,6 +123,14 @@ test('Full customer flow: signup -> cart -> address -> COD order -> track -> adm
   assert.equal(orderRes.status, 201);
   assert.equal(orderRes.data.order.status, 'PLACED');
   assert.equal(orderRes.data.order.items.length, 2);
+  assert.ok(orderRes.data.order.invoice_number.startsWith('INV-'));
+  assert.equal(Number(orderRes.data.order.gst_rate), 5);
+  assert.ok(Number(orderRes.data.order.taxable_amount) > 0);
+  assert.ok(Number(orderRes.data.order.cgst_amount) > 0);
+  assert.ok(Number(orderRes.data.order.sgst_amount) > 0);
+  assert.ok(Number(orderRes.data.order.estimated_minutes) >= 25);
+  assert.ok(orderRes.data.order.estimated_delivery_text);
+  assert.equal(orderRes.data.order.storeMeta?.adminWhatsapp, '919238393961');
 
   // Cart should now be empty
   const cartAfter = await api('/api/cart', { token: customerToken });
@@ -146,16 +154,26 @@ test('Full customer flow: signup -> cart -> address -> COD order -> track -> adm
   const statusUpdate = await api(`/api/admin/orders/${orderRes.data.order.id}/status`, {
     method: 'PATCH',
     token: adminToken,
-    body: { status: 'OUT_FOR_DELIVERY' },
+    body: { status: 'OUT_FOR_DELIVERY', estimatedMinutes: 22, estimatedDeliveryText: '18-22 mins' },
   });
   assert.equal(statusUpdate.status, 200);
   assert.equal(statusUpdate.data.order.status, 'OUT_FOR_DELIVERY');
+  assert.equal(statusUpdate.data.order.estimated_minutes, 22);
+  assert.equal(statusUpdate.data.order.estimated_delivery_text, '18-22 mins');
+
+  const adminOrders = await api('/api/admin/orders', { token: adminToken });
+  assert.equal(adminOrders.status, 200);
+  assert.ok(typeof adminOrders.data.workload?.pendingCount === 'number');
+  assert.ok(adminOrders.data.storeMeta?.gstin);
 
   const trackRes = await api(`/api/orders/track/${orderRes.data.order.order_number}`, {
     token: customerToken,
   });
   assert.equal(trackRes.status, 200);
   assert.equal(trackRes.data.order.status, 'OUT_FOR_DELIVERY');
+  assert.equal(trackRes.data.order.trackingMap?.rider?.progressPct, 74);
+  assert.ok(trackRes.data.order.trackingMap?.kitchen?.lat);
+  assert.ok(trackRes.data.order.trackingMap?.destination?.lng);
 });
 
 test('Razorpay sandbox checkout and Admin product CRUD work end-to-end', async () => {
@@ -294,4 +312,15 @@ test('Dynamic UPI QR generates exact locked bill amount and completes order clea
   assert.equal(orderRes.data.order.payment_status, 'PAID');
   assert.equal(Number(orderRes.data.order.total_amount), 280);
   assert.equal(orderRes.data.order.razorpay_payment_id, 'UTR433912884501');
+});
+
+test('AI Concierge responds with grounded product suggestions', async () => {
+  const aiRes = await api('/api/ai/chat', {
+    method: 'POST',
+    body: { message: 'Best sweets for Diwali gifting under 300?' },
+  });
+  assert.equal(aiRes.status, 200);
+  assert.ok(typeof aiRes.data.reply === 'string' && aiRes.data.reply.length > 10);
+  assert.ok(Array.isArray(aiRes.data.suggestedProducts) && aiRes.data.suggestedProducts.length > 0);
+  assert.ok(aiRes.data.poweredBy);
 });

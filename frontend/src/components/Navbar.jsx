@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Languages, LogOut, Menu, PackageCheck, ShoppingBag, User, X } from 'lucide-react';
+import { Languages, LogOut, Menu, Moon, PackageCheck, ShoppingBag, Sun, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import { useTheme } from '../context/ThemeContext.jsx';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { cart, setDrawerOpen } = useCart();
   const { lang, toggleLang, t } = useLanguage();
+  const { isDark, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
 
@@ -77,6 +79,17 @@ export default function Navbar() {
         <div className="header-actions">
           <button
             type="button"
+            className="theme-switch-btn"
+            onClick={toggleTheme}
+            title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {isDark ? <Sun size={16} /> : <Moon size={16} />}
+            <span className="theme-switch-label">{isDark ? 'Light' : 'Dark'}</span>
+          </button>
+
+          <button
+            type="button"
             className="btn btn-secondary btn-sm lang-toggle-btn"
             onClick={toggleLang}
             title={lang === 'en' ? 'Translate UI to Hindi' : 'Switch back to English'}
@@ -92,7 +105,7 @@ export default function Navbar() {
             onClick={() => setDrawerOpen(true)}
             aria-label={`Open shopping bag with ${cart.itemCount} items`}
           >
-            <ShoppingBag size={18} strokeWidth={1.9} />
+            <ShoppingBag size={17} strokeWidth={2} />
             <span className="cart-trigger-label">{t.navBag}</span>
             <span className="cart-count-pill tabular-nums">{cart.itemCount}</span>
           </button>
@@ -118,9 +131,9 @@ export default function Navbar() {
               </button>
             </div>
           ) : (
-            <Link to="/login" className="btn btn-dark btn-sm">
-              <User size={16} />
-              <span>{t.navSignIn}</span>
+            <Link to="/login" className="btn btn-dark btn-sm header-signin-pill">
+              <User size={15} />
+              <span className="header-signin-label">{t.navSignIn}</span>
             </Link>
           )}
 

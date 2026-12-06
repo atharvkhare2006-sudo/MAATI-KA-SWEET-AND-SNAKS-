@@ -7,6 +7,10 @@ import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
 import {
   calculateDeliveryFee,
+  computeDynamicEta,
+  computeGstBreakdown,
+  computeTrackingMap,
+  generateInvoiceNumber,
   generateOrderNumber,
   parsePositiveIntId,
   safeTimingEqualHex,
@@ -14,6 +18,28 @@ import {
 import { verifySandboxSignature } from './payments.routes.js';
 
 const router = Router();
+
+function enrichOrderMeta(order, items) {
+  const gst = computeGstBreakdown(order.subtotal, Number(order.gst_rate || 5));
+  return {
+    ...order,
+    invoice_number: order.invoice_number || generateInvoiceNumber(order.order_number),
+    taxable_amount: Number(order.taxable_amount || gst.taxableAmount),
+    cgst_amount: Number(order.cgst_amount || gst.cgstAmount),
+    sgst_amount: Number(order.sgst_amount || gst.sgstAmount),
+    gst_rate: Number(order.gst_rate || 5),
+    estimated_minutes: Number(order.estimated_minutes || 35),
+    estimated_delivery_text: order.estimated_delivery_text || '30-40 mins',
+    trackingMap: computeTrackingMap(order),
+    storeMeta: {
+      name: 'Maati Ka Sweets & Snacks',
+      gstin: env.store.gstin,
+      address: env.store.address,
+      adminWhatsapp: env.store.adminWhatsapp,
+    },
+    items,
+  };
+}
 
 async function attachItemsToOrders(orders) {
   if (orders.length === 0) return [];
@@ -29,10 +55,7 @@ async function attachItemsToOrders(orders) {
     grouped.get(item.order_id).push(item);
   }
 
-  return orders.map((order) => ({
-    ...order,
-    items: grouped.get(order.id) || [],
-  }));
+  return orders.map((order) => enrichOrderMeta(order, grouped.get(order.id) || []));
 }
 
 router.post(
@@ -182,6 +205,13 @@ router.post(
       }
 
       const orderNumber = generateOrderNumber();
+      const invoiceNumber = generateInvoiceNumber(orderNumber);
+      const gst = computeGstBreakdown(subtotal, 5);
+
+      const [[pendingRow]] = await conn.query(
+        "SELECT COUNT(*) AS cnt FROM orders WHERE status IN ('PLACED', 'CONFIRMED', 'PREPARING')"
+      );
+      const eta = computeDynamicEta(pendingRow.cnt);
 
       const shippingAddressText = [
         resolvedAddress.street,
@@ -200,18 +230,24 @@ router.post(
 
       const [orderResult] = await conn.query(
         `INSERT INTO orders
-         (order_number, user_id, address_id, shipping_name, shipping_phone, shipping_address,
-          subtotal, delivery_fee, total_amount, payment_method, payment_status,
-          razorpay_order_id, razorpay_payment_id, status, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (order_number, invoice_number, user_id, address_id, shipping_name, shipping_phone, shipping_address,
+          subtotal, taxable_amount, cgst_amount, sgst_amount, gst_rate, delivery_fee, total_amount,
+          payment_method, payment_status, razorpay_order_id, razorpay_payment_id,
+          status, estimated_minutes, estimated_delivery_text, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           orderNumber,
+          invoiceNumber,
           req.user.id,
           resolvedAddress.id,
           resolvedAddress.full_name,
           resolvedAddress.phone,
           shippingAddressText,
           subtotal.toFixed(2),
+          gst.taxableAmount.toFixed(2),
+          gst.cgstAmount.toFixed(2),
+          gst.sgstAmount.toFixed(2),
+          gst.gstRate,
           deliveryFee.toFixed(2),
           totalAmount.toFixed(2),
           paymentMethod,
@@ -219,6 +255,8 @@ router.post(
           storedOrderRef,
           storedPaymentRef,
           initialStatus,
+          eta.estimatedMinutes,
+          eta.estimatedDeliveryText,
           notes,
         ]
       );
@@ -296,35 +334,31 @@ router.get(
       req.user && (req.user.id === order.user_id || req.user.role === 'admin');
 
     if (isOwnerOrAdmin) {
-      return res.json({ order: { ...order, items } });
+      return res.json({ order: enrichOrderMeta(order, items) });
     }
 
-    // Public order lookup reveals status timeline & itemized pack summary while protecting full street/phone PII
-    return res.json({
-      order: {
-        id: order.id,
-        order_number: order.order_number,
-        status: order.status,
-        payment_method: order.payment_method,
-        payment_status: order.payment_status,
-        subtotal: order.subtotal,
-        delivery_fee: order.delivery_fee,
-        total_amount: order.total_amount,
+    // Public order lookup reveals status timeline, live map route, & pack summary while masking full phone/street PII
+    const publicOrder = enrichOrderMeta(
+      {
+        ...order,
         shipping_name: order.shipping_name.split(' ')[0],
-        shipping_address: 'Verified delivery destination (sign in to view full address)',
-        created_at: order.created_at,
-        updated_at: order.updated_at,
-        items: items.map((i) => ({
-          id: i.id,
-          product_name: i.product_name,
-          product_image: i.product_image,
-          weight: i.weight,
-          quantity: i.quantity,
-          unit_price: i.unit_price,
-          total_price: i.total_price,
-        })),
+        shipping_phone: undefined,
+        shipping_address: 'Pune Delivery Zone (sign in for street details)',
       },
-    });
+      items.map((i) => ({
+        id: i.id,
+        product_name: i.product_name,
+        product_image: i.product_image,
+        weight: i.weight,
+        quantity: i.quantity,
+        unit_price: i.unit_price,
+        total_price: i.total_price,
+      }))
+    );
+    delete publicOrder.razorpay_order_id;
+    delete publicOrder.razorpay_payment_id;
+    delete publicOrder.notes;
+    return res.json({ order: publicOrder });
   })
 );
 

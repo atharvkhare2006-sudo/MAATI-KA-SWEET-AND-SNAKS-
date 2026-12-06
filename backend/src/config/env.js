@@ -23,7 +23,11 @@ export const env = {
     secret: jwtSecret || 'maati_ka_fallback_dev_secret_change_me',
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   },
-  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174')
+  corsOrigins: (
+    process.env.CORS_ORIGINS ||
+    process.env.CORS_ORIGIN ||
+    'http://localhost:5173,http://localhost:5174'
+  )
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
@@ -35,4 +39,12 @@ export const env = {
     merchantId: process.env.MERCHANT_UPI_ID || 'maatika@upi',
     merchantName: process.env.MERCHANT_NAME || 'Maati Ka Sweets and Snacks',
   },
+  store: {
+    adminWhatsapp: process.env.ADMIN_WHATSAPP || '919238393961',
+    gstin: process.env.SHOP_GSTIN || '27AABCM9238K1Z5',
+    address:
+      process.env.SHOP_ADDRESS ||
+      'Shop 4, Bhandarkar Road, Deccan Gymkhana, Pune, Maharashtra - 411004',
+  },
+  geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '',
 };

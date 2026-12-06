@@ -12,6 +12,7 @@ import addressesRoutes from './routes/addresses.routes.js';
 import ordersRoutes from './routes/orders.routes.js';
 import paymentsRoutes from './routes/payments.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import aiRoutes from './routes/ai.routes.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
 import { errorHandler, HttpError, notFoundHandler } from './middleware/errorHandler.js';
 
@@ -88,6 +89,7 @@ export function createApp() {
   app.use('/api/orders', ordersRoutes);
   app.use('/api/payments', paymentsRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/ai', aiRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

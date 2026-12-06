@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, Download, MessageCircle, RefreshCw } from 'lucide-react';
 import { adminRequest } from '../api/client.js';
+import { buildCustomerConfirmationWhatsAppUrl, downloadOrderBill } from '../utils/invoice.js';
 
 const STATUSES = ['PLACED', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
 
@@ -43,20 +44,11 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '1rem',
-          marginBottom: '1.5rem',
-        }}
-      >
+      <div className="admin-topbar-row">
         <div>
           <h1 style={{ fontSize: '2rem' }}>Kitchen Operations</h1>
           <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>
-            Live revenue, incoming sweets orders, and stock health from MySQL.
+            Live revenue, incoming sweets orders, workload ETA queue, and GST billing.
           </p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={loadDashboard}>
@@ -81,7 +73,7 @@ export default function DashboardPage() {
               <strong className="tabular-nums">₹{Number(stats.totalRevenue || 0).toFixed(0)}</strong>
             </div>
             <div className="kpi-card">
-              <span>Active Orders</span>
+              <span>Active Kitchen Queue</span>
               <strong className="tabular-nums">{stats.activeOrders || 0}</strong>
             </div>
             <div className="kpi-card">
@@ -100,12 +92,14 @@ export default function DashboardPage() {
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.75rem',
                 marginBottom: '1rem',
               }}
             >
               <h2 style={{ fontSize: '1.35rem' }}>Recent Orders</h2>
               <Link to="/orders" className="btn btn-secondary btn-sm">
-                <span>Manage All Orders</span>
+                <span>Manage All Orders &amp; ETA</span>
                 <ArrowRight size={15} />
               </Link>
             </div>
@@ -114,12 +108,13 @@ export default function DashboardPage() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Order Code</th>
+                    <th>Order &amp; Invoice</th>
                     <th>Customer</th>
                     <th>Payment</th>
+                    <th>ETA</th>
                     <th>Total</th>
                     <th>Status</th>
-                    <th>Update Status</th>
+                    <th>Quick Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -127,6 +122,9 @@ export default function DashboardPage() {
                     <tr key={order.id}>
                       <td>
                         <strong className="tabular-nums">{order.order_number}</strong>
+                        <div style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)' }}>
+                          {order.invoice_number || order.order_number.replace(/^MK-/, 'INV-')}
+                        </div>
                       </td>
                       <td>
                         <div>{order.shipping_name}</div>
@@ -135,18 +133,16 @@ export default function DashboardPage() {
                       <td>
                         {order.payment_method} · <small>{order.payment_status}</small>
                       </td>
+                      <td className="tabular-nums" style={{ fontSize: '0.84rem' }}>
+                        {order.estimated_delivery_text || '25-35 mins'}
+                      </td>
                       <td className="tabular-nums">
                         <strong>₹{Number(order.total_amount).toFixed(0)}</strong>
                       </td>
                       <td>
-                        <span className={`status-badge status-${order.status}`}>
-                          {order.status.replaceAll('_', ' ')}
-                        </span>
-                      </td>
-                      <td>
                         <select
                           className="select"
-                          style={{ width: 'auto', minWidth: '165px' }}
+                          style={{ width: 'auto', minWidth: '155px' }}
                           value={order.status}
                           onChange={(e) => handleStatusChange(order.id, e.target.value)}
                           aria-label={`Change status for ${order.order_number}`}
@@ -157,6 +153,27 @@ export default function DashboardPage() {
                             </option>
                           ))}
                         </select>
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '0.4rem' }}>
+                          <a
+                            href={buildCustomerConfirmationWhatsAppUrl(order)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-whatsapp btn-sm"
+                            title="Confirm customer via WhatsApp with ETA"
+                          >
+                            <MessageCircle size={13} /> WA
+                          </a>
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => downloadOrderBill(order)}
+                            title="Download GST Tax Invoice PDF"
+                          >
+                            <Download size={13} /> PDF
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

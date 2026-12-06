@@ -1,12 +1,26 @@
 import { Router } from 'express';
 import { pool } from '../config/db.js';
+import { env } from '../config/env.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../middleware/errorHandler.js';
-import { ORDER_STATUSES, parsePositiveIntId } from '../utils/helpers.js';
+import {
+  computeDynamicEta,
+  computeGstBreakdown,
+  generateInvoiceNumber,
+  ORDER_STATUSES,
+  parsePositiveIntId,
+} from '../utils/helpers.js';
 
 const router = Router();
 
 router.use(requireAuth, requireAdmin);
+
+async function getPendingWorkload() {
+  const [[row]] = await pool.query(
+    "SELECT COUNT(*) AS cnt FROM orders WHERE status IN ('PLACED', 'CONFIRMED', 'PREPARING')"
+  );
+  return computeDynamicEta(row.cnt);
+}
 
 router.get(
   '/stats',
@@ -16,6 +30,7 @@ router.get(
          COUNT(*) AS totalOrders,
          COALESCE(SUM(CASE WHEN status != 'CANCELLED' THEN total_amount ELSE 0 END), 0) AS totalRevenue,
          SUM(CASE WHEN status IN ('PLACED', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY') THEN 1 ELSE 0 END) AS activeOrders,
+         SUM(CASE WHEN status IN ('PLACED', 'CONFIRMED', 'PREPARING') THEN 1 ELSE 0 END) AS pendingKitchenOrders,
          SUM(CASE WHEN status = 'DELIVERED' THEN 1 ELSE 0 END) AS deliveredOrders
        FROM orders`
     );
@@ -31,6 +46,8 @@ router.get(
       `SELECT COUNT(*) AS totalCustomers FROM users WHERE role = 'customer'`
     );
 
+    const workload = computeDynamicEta(revenueStats.pendingKitchenOrders || 0);
+
     const [recentOrders] = await pool.query(
       `SELECT o.*, u.email AS customer_email
        FROM orders o
@@ -44,6 +61,8 @@ router.get(
         ...revenueStats,
         ...productStats,
         ...customerStats,
+        suggestedEtaMinutes: workload.estimatedMinutes,
+        suggestedEtaText: workload.estimatedDeliveryText,
       },
       recentOrders,
     });
@@ -78,8 +97,10 @@ router.get(
       params
     );
 
+    const workload = await getPendingWorkload();
+
     if (orders.length === 0) {
-      return res.json({ orders: [] });
+      return res.json({ orders: [], workload });
     }
 
     const orderIds = orders.map((o) => o.id);
@@ -93,10 +114,24 @@ router.get(
     }
 
     return res.json({
-      orders: orders.map((o) => ({
-        ...o,
-        items: itemMap.get(o.id) || [],
-      })),
+      workload,
+      storeMeta: {
+        name: 'Maati Ka Sweets & Snacks',
+        gstin: env.store.gstin,
+        address: env.store.address,
+      },
+      orders: orders.map((o) => {
+        const gst = computeGstBreakdown(o.subtotal, Number(o.gst_rate || 5));
+        return {
+          ...o,
+          invoice_number: o.invoice_number || generateInvoiceNumber(o.order_number),
+          taxable_amount: Number(o.taxable_amount || gst.taxableAmount),
+          cgst_amount: Number(o.cgst_amount || gst.cgstAmount),
+          sgst_amount: Number(o.sgst_amount || gst.sgstAmount),
+          gst_rate: Number(o.gst_rate || 5),
+          items: itemMap.get(o.id) || [],
+        };
+      }),
     });
   })
 );
@@ -122,11 +157,30 @@ router.patch(
       paymentStatus = 'PAID';
     }
 
-    await pool.query('UPDATE orders SET status = ?, payment_status = ? WHERE id = ?', [
-      status,
-      paymentStatus,
-      id,
-    ]);
+    const workload = await getPendingWorkload();
+    let estimatedMinutes =
+      req.body.estimatedMinutes !== undefined
+        ? Math.max(5, Number(req.body.estimatedMinutes) || workload.estimatedMinutes)
+        : current.estimated_minutes || workload.estimatedMinutes;
+    let estimatedDeliveryText =
+      req.body.estimatedDeliveryText !== undefined
+        ? String(req.body.estimatedDeliveryText).trim().slice(0, 100)
+        : current.estimated_delivery_text || workload.estimatedDeliveryText;
+
+    if (status === 'CONFIRMED' && req.body.estimatedDeliveryText === undefined) {
+      estimatedMinutes = workload.estimatedMinutes;
+      estimatedDeliveryText = workload.estimatedDeliveryText;
+    } else if (status === 'OUT_FOR_DELIVERY' && req.body.estimatedDeliveryText === undefined) {
+      estimatedMinutes = 20;
+      estimatedDeliveryText = '15-25 mins (Out for Delivery)';
+    } else if (status === 'DELIVERED') {
+      estimatedDeliveryText = 'Delivered';
+    }
+
+    await pool.query(
+      'UPDATE orders SET status = ?, payment_status = ?, estimated_minutes = ?, estimated_delivery_text = ? WHERE id = ?',
+      [status, paymentStatus, estimatedMinutes, estimatedDeliveryText, id]
+    );
 
     const [updatedRows] = await pool.query(
       `SELECT o.*, u.name AS customer_name, u.email AS customer_email
@@ -137,7 +191,7 @@ router.patch(
     );
     const [items] = await pool.query('SELECT * FROM order_items WHERE order_id = ?', [id]);
 
-    res.json({ order: { ...updatedRows[0], items } });
+    res.json({ order: { ...updatedRows[0], items }, workload });
   })
 );
 

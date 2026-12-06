@@ -106,12 +106,17 @@ CREATE TABLE IF NOT EXISTS cart (
 CREATE TABLE IF NOT EXISTS orders (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   order_number VARCHAR(32) NOT NULL,
+  invoice_number VARCHAR(36) DEFAULT NULL,
   user_id INT UNSIGNED NOT NULL,
   address_id INT UNSIGNED DEFAULT NULL,
   shipping_name VARCHAR(120) NOT NULL,
   shipping_phone VARCHAR(20) NOT NULL,
   shipping_address VARCHAR(500) NOT NULL,
   subtotal DECIMAL(10, 2) NOT NULL,
+  taxable_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  cgst_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  sgst_amount DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  gst_rate DECIMAL(5, 2) NOT NULL DEFAULT 5.00,
   delivery_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
   total_amount DECIMAL(10, 2) NOT NULL,
   payment_method ENUM('COD', 'UPI_QR', 'RAZORPAY') NOT NULL DEFAULT 'COD',
@@ -119,6 +124,8 @@ CREATE TABLE IF NOT EXISTS orders (
   razorpay_order_id VARCHAR(120) DEFAULT NULL,
   razorpay_payment_id VARCHAR(120) DEFAULT NULL,
   status ENUM('PLACED', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED') NOT NULL DEFAULT 'PLACED',
+  estimated_minutes INT NOT NULL DEFAULT 35,
+  estimated_delivery_text VARCHAR(100) DEFAULT NULL,
   notes VARCHAR(300) DEFAULT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -160,6 +167,31 @@ CREATE TABLE IF NOT EXISTS order_items (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
 
+async function ensureOrderExtraColumns(connection) {
+  const columnsToAdd = [
+    ['invoice_number', 'VARCHAR(36) DEFAULT NULL AFTER order_number'],
+    ['taxable_amount', 'DECIMAL(10, 2) NOT NULL DEFAULT 0.00 AFTER subtotal'],
+    ['cgst_amount', 'DECIMAL(10, 2) NOT NULL DEFAULT 0.00 AFTER taxable_amount'],
+    ['sgst_amount', 'DECIMAL(10, 2) NOT NULL DEFAULT 0.00 AFTER cgst_amount'],
+    ['gst_rate', 'DECIMAL(5, 2) NOT NULL DEFAULT 5.00 AFTER sgst_amount'],
+    ['estimated_minutes', 'INT NOT NULL DEFAULT 35 AFTER status'],
+    ['estimated_delivery_text', 'VARCHAR(100) DEFAULT NULL AFTER estimated_minutes'],
+  ];
+
+  const [rows] = await connection.query(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'orders'`,
+    [env.db.name]
+  );
+  const existing = new Set(rows.map((r) => r.COLUMN_NAME));
+
+  for (const [col, def] of columnsToAdd) {
+    if (!existing.has(col)) {
+      await connection.query(`ALTER TABLE orders ADD COLUMN ${col} ${def}`);
+    }
+  }
+}
+
 export async function initDatabase({ reset = false } = {}) {
   const connection = await mysql.createConnection({
     host: env.db.host,
@@ -188,6 +220,7 @@ export async function initDatabase({ reset = false } = {}) {
         await connection.query(`USE \`${env.db.name}\``);
       }
       await connection.query(TABLES_DDL);
+      await ensureOrderExtraColumns(connection);
     }
 
     const [[catCount]] = await connection.query('SELECT COUNT(*) AS cnt FROM categories');
@@ -483,24 +516,36 @@ export async function initDatabase({ reset = false } = {}) {
       if (modak && chakli) {
         const sub1 = Number(modak.price) * 2 + Number(chakli.price);
         const del1 = sub1 >= 499 ? 0 : 40;
+        const taxable1 = Number((sub1 / 1.05).toFixed(2));
+        const gst1 = Number((sub1 - taxable1).toFixed(2));
+        const cgst1 = Number((gst1 / 2).toFixed(2));
+        const sgst1 = Number((gst1 - cgst1).toFixed(2));
         const [ord1] = await connection.query(
           `INSERT INTO orders
-           (order_number, user_id, address_id, shipping_name, shipping_phone, shipping_address,
-            subtotal, delivery_fee, total_amount, payment_method, payment_status, status, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (order_number, invoice_number, user_id, address_id, shipping_name, shipping_phone, shipping_address,
+            subtotal, taxable_amount, cgst_amount, sgst_amount, gst_rate, delivery_fee, total_amount,
+            payment_method, payment_status, status, estimated_minutes, estimated_delivery_text, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             'MK-261205-1001',
+            'INV-261205-1001',
             customerId,
             addrRes.insertId,
             'Aarav Kulkarni',
             '9876543210',
             '402 Gulmohar Residency, Bhandarkar Road, Near Deccan Gymkhana, Pune, Maharashtra - 411004',
             sub1.toFixed(2),
+            taxable1.toFixed(2),
+            cgst1.toFixed(2),
+            sgst1.toFixed(2),
+            5.0,
             del1.toFixed(2),
             (sub1 + del1).toFixed(2),
             'COD',
             'PENDING',
-            'PREPARING',
+            'OUT_FOR_DELIVERY',
+            25,
+            '20-30 mins',
             'Pack extra ghee sachet with Modaks please.',
           ]
         );
@@ -519,24 +564,36 @@ export async function initDatabase({ reset = false } = {}) {
       if (poli && chivda) {
         const sub2 = Number(poli.price) + Number(chivda.price);
         const del2 = sub2 >= 499 ? 0 : 40;
+        const taxable2 = Number((sub2 / 1.05).toFixed(2));
+        const gst2 = Number((sub2 - taxable2).toFixed(2));
+        const cgst2 = Number((gst2 / 2).toFixed(2));
+        const sgst2 = Number((gst2 - cgst2).toFixed(2));
         const [ord2] = await connection.query(
           `INSERT INTO orders
-           (order_number, user_id, address_id, shipping_name, shipping_phone, shipping_address,
-            subtotal, delivery_fee, total_amount, payment_method, payment_status, status, notes)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (order_number, invoice_number, user_id, address_id, shipping_name, shipping_phone, shipping_address,
+            subtotal, taxable_amount, cgst_amount, sgst_amount, gst_rate, delivery_fee, total_amount,
+            payment_method, payment_status, status, estimated_minutes, estimated_delivery_text, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             'MK-261204-0942',
+            'INV-261204-0942',
             customerId,
             addrRes.insertId,
             'Aarav Kulkarni',
             '9876543210',
             '402 Gulmohar Residency, Bhandarkar Road, Near Deccan Gymkhana, Pune, Maharashtra - 411004',
             sub2.toFixed(2),
+            taxable2.toFixed(2),
+            cgst2.toFixed(2),
+            sgst2.toFixed(2),
+            5.0,
             del2.toFixed(2),
             (sub2 + del2).toFixed(2),
             'RAZORPAY',
             'PAID',
             'DELIVERED',
+            30,
+            'Delivered',
             null,
           ]
         );

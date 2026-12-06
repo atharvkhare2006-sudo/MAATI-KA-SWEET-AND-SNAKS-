@@ -74,6 +74,7 @@ export default function MyOrdersPage() {
                     <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
                       Placed on {new Date(order.created_at).toLocaleString()} · {order.payment_method} (
                       {order.payment_status})
+                      {order.estimated_delivery_text ? ` · ETA: ${order.estimated_delivery_text}` : ''}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -129,7 +130,7 @@ export default function MyOrdersPage() {
                       onClick={() => downloadOrderBill(order)}
                     >
                       <Download size={15} />
-                      <span>Download Bill</span>
+                      <span>Download GST PDF</span>
                     </button>
                     <Link to={`/track/${order.order_number}`} className="btn btn-dark btn-sm">
                       <span>Track Live</span>

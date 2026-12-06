@@ -36,6 +36,12 @@ services:
         value: maatika@upi
       - key: MERCHANT_NAME
         value: Maati Ka Sweets and Snacks
+      - key: ADMIN_WHATSAPP
+        value: "919238393961"
+      - key: SHOP_GSTIN
+        value: 27AABCM9238K1Z5
+      - key: GEMINI_API_KEY
+        value: ""
       - key: RAZORPAY_KEY_ID
         value: ""
       - key: RAZORPAY_KEY_SECRET

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, Star, Tag } from 'lucide-react';
 import { resolveImageUrl } from '../api/client.js';
 import { useCart } from '../context/CartContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
@@ -9,12 +9,19 @@ export default function ProductCard({ product }) {
   const { t } = useLanguage();
   const inCart = getProductQty(product.id);
   const outOfStock = product.stock <= 0 || !product.is_available;
+  const price = Number(product.price || 0);
+  const compareAt = Number(product.compare_at_price || 0);
+  const savings = compareAt > price ? Math.round(compareAt - price) : 0;
 
   return (
     <article className="product-card">
       <Link to={`/product/${product.slug}`} className="product-media">
         <img src={resolveImageUrl(product.image_url)} alt={product.name} loading="lazy" />
         {product.badge && <span className="product-badge">{product.badge}</span>}
+        <span className="product-rating-pill tabular-nums">
+          <Star size={12} />
+          <span>4.9 · 25m</span>
+        </span>
       </Link>
 
       <div className="product-body">
@@ -23,7 +30,7 @@ export default function ProductCard({ product }) {
             <span className="veg-mark" title="100% Pure Vegetarian" />
             <span>{product.category_name}</span>
           </span>
-          <span className="tabular-nums" style={{ fontWeight: 600 }}>
+          <span className="tabular-nums" style={{ fontWeight: 700 }}>
             {product.weight}
           </span>
         </div>
@@ -34,13 +41,18 @@ export default function ProductCard({ product }) {
 
         <p className="product-desc">{product.description}</p>
 
+        {savings > 0 && (
+          <div className="product-offer-strip tabular-nums">
+            <Tag size={12} />
+            <span>Save ₹{savings} on this pack</span>
+          </div>
+        )}
+
         <div className="product-footer">
           <div className="price-block">
-            <span className="price-current tabular-nums">₹{Number(product.price).toFixed(0)}</span>
-            {product.compare_at_price && Number(product.compare_at_price) > Number(product.price) && (
-              <span className="price-strike tabular-nums">
-                ₹{Number(product.compare_at_price).toFixed(0)}
-              </span>
+            <span className="price-current tabular-nums">₹{price.toFixed(0)}</span>
+            {compareAt > price && (
+              <span className="price-strike tabular-nums">₹{compareAt.toFixed(0)}</span>
             )}
           </div>
 
@@ -70,7 +82,7 @@ export default function ProductCard({ product }) {
               className="btn btn-primary btn-sm"
               onClick={() => addToCart(product, 1)}
             >
-              <ShoppingBag size={15} />
+              <ShoppingBag size={14} />
               <span>{t.addToBag}</span>
             </button>
           )}

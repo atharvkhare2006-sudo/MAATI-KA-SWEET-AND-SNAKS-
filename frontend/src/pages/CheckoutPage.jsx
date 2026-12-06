@@ -269,14 +269,7 @@ export default function CheckoutPage() {
             </Link>
           </div>
         ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1.25fr 0.85fr',
-              gap: '2rem',
-              alignItems: 'start',
-            }}
-          >
+          <div className="checkout-grid">
             <div style={{ display: 'grid', gap: '1.5rem' }}>
               {/* Delivery Address */}
               <section className="panel">
@@ -316,7 +309,7 @@ export default function CheckoutPage() {
                             padding: '1rem',
                             borderRadius: 'var(--radius-sm)',
                             border: `1.5px solid ${active ? 'var(--accent-terracotta)' : 'var(--border-hairline)'}`,
-                            background: active ? '#fdf4f1' : 'var(--bg-canvas)',
+                            background: active ? 'var(--bg-warm)' : 'var(--bg-canvas)',
                             cursor: 'pointer',
                           }}
                         >
@@ -354,7 +347,7 @@ export default function CheckoutPage() {
                       paddingTop: addresses.length > 0 ? '1.25rem' : 0,
                     }}
                   >
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+                    <div className="checkout-form-row-2">
                       <div className="field-group">
                         <label htmlFor="addr-name">Recipient Name</label>
                         <input
@@ -388,7 +381,7 @@ export default function CheckoutPage() {
                       />
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+                    <div className="checkout-form-row-2">
                       <div className="field-group">
                         <label htmlFor="addr-landmark">Landmark (Optional)</label>
                         <input
@@ -413,7 +406,7 @@ export default function CheckoutPage() {
                       </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 0.8fr', gap: '0.85rem' }}>
+                    <div className="checkout-form-row-3">
                       <div className="field-group">
                         <label htmlFor="addr-city">City</label>
                         <input
@@ -467,7 +460,7 @@ export default function CheckoutPage() {
                       padding: '1rem',
                       borderRadius: 'var(--radius-sm)',
                       border: `1.5px solid ${paymentMethod === 'COD' ? 'var(--accent-terracotta)' : 'var(--border-hairline)'}`,
-                      background: paymentMethod === 'COD' ? '#fdf4f1' : 'var(--bg-canvas)',
+                      background: paymentMethod === 'COD' ? 'var(--bg-warm)' : 'var(--bg-canvas)',
                       cursor: 'pointer',
                     }}
                   >
@@ -494,7 +487,7 @@ export default function CheckoutPage() {
                       padding: '1rem',
                       borderRadius: 'var(--radius-sm)',
                       border: `1.5px solid ${paymentMethod === 'UPI_QR' ? 'var(--accent-terracotta)' : 'var(--border-hairline)'}`,
-                      background: paymentMethod === 'UPI_QR' ? '#fdf4f1' : 'var(--bg-canvas)',
+                      background: paymentMethod === 'UPI_QR' ? 'var(--bg-warm)' : 'var(--bg-canvas)',
                       cursor: 'pointer',
                     }}
                   >
@@ -521,7 +514,7 @@ export default function CheckoutPage() {
                       padding: '1rem',
                       borderRadius: 'var(--radius-sm)',
                       border: `1.5px solid ${paymentMethod === 'RAZORPAY' ? 'var(--accent-terracotta)' : 'var(--border-hairline)'}`,
-                      background: paymentMethod === 'RAZORPAY' ? '#fdf4f1' : 'var(--bg-canvas)',
+                      background: paymentMethod === 'RAZORPAY' ? 'var(--bg-warm)' : 'var(--bg-canvas)',
                       cursor: 'pointer',
                     }}
                   >
@@ -589,8 +582,16 @@ export default function CheckoutPage() {
                   marginBottom: '1.25rem',
                 }}
               >
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem' }}>
+                  <span style={{ color: 'var(--ink-secondary)' }}>Taxable Value</span>
+                  <span className="tabular-nums">₹{(cart.subtotal / 1.05).toFixed(2)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem' }}>
+                  <span style={{ color: 'var(--ink-secondary)' }}>CGST + SGST (5% Incl.)</span>
+                  <span className="tabular-nums">₹{(cart.subtotal - cart.subtotal / 1.05).toFixed(2)}</span>
+                </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem' }}>
-                  <span style={{ color: 'var(--ink-secondary)' }}>Subtotal</span>
+                  <span style={{ color: 'var(--ink-secondary)' }}>Items Subtotal</span>
                   <span className="tabular-nums">₹{cart.subtotal.toFixed(0)}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem' }}>

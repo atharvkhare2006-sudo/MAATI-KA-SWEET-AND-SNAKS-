@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ShieldCheck, Sparkles } from 'lucide-react';
+import { Moon, ShieldCheck, Sparkles, Sun } from 'lucide-react';
 import { adminRequest } from '../api/client.js';
 
-export default function AdminLoginPage({ onLogin }) {
+export default function AdminLoginPage({ onLogin, theme, onToggleTheme }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -36,16 +36,27 @@ export default function AdminLoginPage({ onLogin }) {
   return (
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '1.5rem' }}>
       <div className="panel" style={{ width: 'min(440px, 100%)', padding: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', marginBottom: '1rem' }}>
-          <span className="admin-emblem" style={{ color: '#fff' }}>
-            MK
-          </span>
-          <div>
-            <h1 style={{ fontSize: '1.45rem' }}>Maati Ka Admin Desk</h1>
-            <span style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
-              Kitchen Catalog, Orders &amp; Label Studio
-            </span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.7rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+            <span className="admin-emblem">MK</span>
+            <div>
+              <h1 style={{ fontSize: '1.45rem' }}>Maati Ka Admin Desk</h1>
+              <span style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
+                Kitchen Catalog, Orders &amp; Label Studio
+              </span>
+            </div>
           </div>
+          {onToggleTheme && (
+            <button
+              type="button"
+              className="theme-toggle-pill"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              aria-label={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
+          )}
         </div>
 
         {error && (

@@ -1,17 +1,35 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CheckCircle2, ChefHat, Download, MessageCircle, PackageCheck, Printer, Search, Truck, XCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChefHat,
+  Clock,
+  Download,
+  FileText,
+  MessageCircle,
+  PackageCheck,
+  Printer,
+  Search,
+  Truck,
+  XCircle,
+} from 'lucide-react';
 import { apiRequest, resolveImageUrl } from '../api/client.js';
+import DeliveryMap from '../components/DeliveryMap.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import { buildAdminWhatsAppUrl, downloadOrderBill, printOrderBill } from '../utils/invoice.js';
+import {
+  buildAdminWhatsAppUrl,
+  computeOrderGst,
+  downloadOrderBill,
+  printOrderBill,
+} from '../utils/invoice.js';
 
 const STAGES = [
-  { key: 'PLACED', labelKey: 'stagePLACED', icon: PackageCheck, detail: 'Received at Pune kitchen desk' },
-  { key: 'CONFIRMED', labelKey: 'stageCONFIRMED', icon: CheckCircle2, detail: 'Ingredients & batch scheduled' },
-  { key: 'PREPARING', labelKey: 'stagePREPARING', icon: ChefHat, detail: 'Handcrafted & packed airtight' },
-  { key: 'OUT_FOR_DELIVERY', labelKey: 'stageOUT_FOR_DELIVERY', icon: Truck, detail: 'Dispatched with courier' },
-  { key: 'DELIVERED', labelKey: 'stageDELIVERED', icon: CheckCircle2, detail: 'Enjoy fresh Maati Ka mithai!' },
+  { key: 'PLACED', labelKey: 'stagePLACED', icon: PackageCheck, detail: 'Received & Admin Notified' },
+  { key: 'CONFIRMED', labelKey: 'stageCONFIRMED', icon: CheckCircle2, detail: 'Batch & ETA Scheduled' },
+  { key: 'PREPARING', labelKey: 'stagePREPARING', icon: ChefHat, detail: 'Handcrafted & Packed Fresh' },
+  { key: 'OUT_FOR_DELIVERY', labelKey: 'stageOUT_FOR_DELIVERY', icon: Truck, detail: 'Live GPS Rider Active' },
+  { key: 'DELIVERED', labelKey: 'stageDELIVERED', icon: CheckCircle2, detail: 'Enjoy Fresh Maati Ka!' },
 ];
 
 export default function TrackOrderPage() {
@@ -52,23 +70,24 @@ export default function TrackOrderPage() {
   }
 
   const activeIndex = order ? STAGES.findIndex((s) => s.key === order.status) : -1;
+  const tax = order ? computeOrderGst(order) : null;
 
   return (
     <main className="section-block">
       <div className="container">
-        <div style={{ maxWidth: '720px', marginBottom: '2rem' }}>
-          <h1 style={{ fontSize: 'clamp(2rem, 3.5vw, 2.8rem)', marginBottom: '0.5rem' }}>
+        <div style={{ maxWidth: '720px', marginBottom: '1.75rem' }}>
+          <h1 style={{ fontSize: 'clamp(1.9rem, 3.5vw, 2.65rem)', marginBottom: '0.45rem' }}>
             {t.liveTrackingTitle}
           </h1>
-          <p style={{ color: 'var(--ink-secondary)', marginBottom: '1.25rem' }}>
+          <p className="muted" style={{ marginBottom: '1.15rem' }}>
             {t.liveTrackingDesc}
           </p>
 
           <form
             onSubmit={handleSearch}
-            style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', alignItems: 'center' }}
+            style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', alignItems: 'center' }}
           >
-            <div style={{ position: 'relative', flex: '1 1 280px' }}>
+            <div style={{ position: 'relative', flex: '1 1 260px' }}>
               <Search
                 size={17}
                 style={{
@@ -115,8 +134,8 @@ export default function TrackOrderPage() {
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
               <CheckCircle2 size={18} />
               <span>
-                Order <strong>{order.order_number}</strong> placed! Sent directly to Maati Ka Kitchen
-                Admin Desk.
+                Order <strong>{order.order_number}</strong> placed! Notified directly to Maati Ka Admin Desk
+                (+91 92383 93961) · Queue ETA: <strong>{order.estimated_delivery_text || '25-35 mins'}</strong>.
               </span>
             </span>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -126,7 +145,7 @@ export default function TrackOrderPage() {
                 onClick={() => downloadOrderBill(order)}
               >
                 <Download size={15} />
-                <span>Download Bill</span>
+                <span>Download GST PDF</span>
               </button>
               <a
                 href={buildAdminWhatsAppUrl(order)}
@@ -135,46 +154,61 @@ export default function TrackOrderPage() {
                 className="btn btn-primary btn-sm"
               >
                 <MessageCircle size={15} />
-                <span>Send on Admin WhatsApp</span>
+                <span>Confirm on Admin WhatsApp</span>
               </a>
             </div>
           </div>
         )}
 
         {error && <div className="alert alert-error">{error}</div>}
-        {loading && <p style={{ color: 'var(--ink-secondary)' }}>Checking order status...</p>}
+        {loading && <p className="muted">Checking order status &amp; GPS route...</p>}
 
         {order && (
-          <div className="panel" style={{ padding: '1.75rem' }}>
+          <div className="panel" style={{ padding: '1.5rem' }}>
             <div
               style={{
                 display: 'flex',
                 flexWrap: 'wrap',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                gap: '1rem',
-                paddingBottom: '1.1rem',
+                gap: '0.9rem',
+                paddingBottom: '1rem',
                 borderBottom: '1px solid var(--border-hairline)',
               }}
             >
               <div>
-                <h2 className="tabular-nums" style={{ fontSize: '1.6rem' }}>
-                  Order {order.order_number}
-                </h2>
-                <span style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <h2 className="tabular-nums" style={{ fontSize: '1.55rem' }}>
+                    Order {order.order_number}
+                  </h2>
+                  <span className="status-badge status-PAID">
+                    <FileText size={13} />
+                    {tax.invoiceNo}
+                  </span>
+                </div>
+                <span className="muted" style={{ fontSize: '0.86rem' }}>
                   Placed {new Date(order.created_at).toLocaleString()} · {order.payment_method} (
                   {order.payment_status})
                 </span>
               </div>
-              <span className={`status-badge status-${order.status}`} style={{ fontSize: '0.88rem' }}>
-                {order.status.replaceAll('_', ' ')}
-              </span>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+                {order.estimated_delivery_text && order.status !== 'DELIVERED' && order.status !== 'CANCELLED' && (
+                  <span className="map-eta-pill">
+                    <Clock size={14} />
+                    ETA: {order.estimated_delivery_text}
+                  </span>
+                )}
+                <span className={`status-badge status-${order.status}`} style={{ fontSize: '0.86rem' }}>
+                  {order.status.replaceAll('_', ' ')}
+                </span>
+              </div>
             </div>
 
             {order.status === 'CANCELLED' ? (
               <div className="alert alert-error" style={{ marginBlock: '1.5rem' }}>
                 <XCircle size={18} />
-                <span>This order was cancelled. Reach out to Maati Ka kitchen desk for support.</span>
+                <span>This order was cancelled. Reach out to Maati Ka kitchen desk (+91 92383 93961) for help.</span>
               </div>
             ) : (
               <div className="tracker-steps" aria-label="Order fulfillment stages">
@@ -196,12 +230,12 @@ export default function TrackOrderPage() {
                             ? 'var(--accent-terracotta)'
                             : 'var(--ink-muted)'
                         }
-                        style={{ marginBottom: '0.55rem' }}
+                        style={{ marginBottom: '0.5rem' }}
                       />
-                      <strong style={{ display: 'block', fontSize: '0.96rem', marginBottom: '0.2rem' }}>
+                      <strong style={{ display: 'block', fontSize: '0.94rem', marginBottom: '0.18rem' }}>
                         {t[stage.labelKey]}
                       </strong>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
+                      <span className="muted" style={{ fontSize: '0.78rem' }}>
                         {stage.detail}
                       </span>
                     </div>
@@ -210,33 +244,70 @@ export default function TrackOrderPage() {
               </div>
             )}
 
+            {/* Live Map Tracking System (prominent during OUT_FOR_DELIVERY & active tracking) */}
+            {order.status === 'OUT_FOR_DELIVERY' && order.trackingMap && (
+              <DeliveryMap
+                trackingMap={order.trackingMap}
+                orderStatus={order.status}
+                estimatedDeliveryText={order.estimated_delivery_text}
+                shippingAddress={order.shipping_address}
+              />
+            )}
+
+            {order.status !== 'OUT_FOR_DELIVERY' && order.status !== 'CANCELLED' && order.trackingMap && (
+              <details style={{ marginBottom: '1.25rem' }}>
+                <summary
+                  style={{
+                    cursor: 'pointer',
+                    fontWeight: 700,
+                    fontSize: '0.92rem',
+                    color: 'var(--accent-terracotta)',
+                    marginBottom: '0.5rem',
+                  }}
+                >
+                  Preview Kitchen-to-Doorstep Delivery Route Map ({order.trackingMap.rider.progressPct}% Ready)
+                </summary>
+                <DeliveryMap
+                  trackingMap={order.trackingMap}
+                  orderStatus={order.status}
+                  estimatedDeliveryText={order.estimated_delivery_text}
+                  shippingAddress={order.shipping_address}
+                />
+              </details>
+            )}
+
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 270px), 1fr))',
                 gap: '1.5rem',
                 borderTop: '1px solid var(--border-hairline)',
                 paddingTop: '1.25rem',
               }}
             >
               <div>
-                <h3 style={{ fontSize: '1.15rem', marginBottom: '0.8rem' }}>Packed Items</h3>
+                <h3 style={{ fontSize: '1.12rem', marginBottom: '0.75rem' }}>Packed Items</h3>
                 <div style={{ display: 'grid', gap: '0.65rem' }}>
                   {order.items.map((item) => (
                     <div
                       key={item.id}
-                      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                      }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                         <img
                           src={resolveImageUrl(item.product_image)}
                           alt={item.product_name}
-                          style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: '6px' }}
+                          style={{ width: '44px', height: '44px', objectFit: 'cover', borderRadius: '8px' }}
                         />
                         <div>
                           <strong style={{ fontSize: '0.94rem' }}>{item.product_name}</strong>
-                          <div style={{ fontSize: '0.8rem', color: 'var(--ink-secondary)' }}>
-                            {item.weight} × {item.quantity}
+                          <div className="muted" style={{ fontSize: '0.8rem' }}>
+                            HSN 21069099 · {item.weight} × {item.quantity}
                           </div>
                         </div>
                       </div>
@@ -250,24 +321,39 @@ export default function TrackOrderPage() {
                 style={{
                   background: 'var(--bg-warm)',
                   padding: '1.1rem',
-                  borderRadius: 'var(--radius-sm)',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--border-hairline)',
                 }}
               >
-                <h3 style={{ fontSize: '1.15rem', marginBottom: '0.6rem' }}>Delivery &amp; Total</h3>
-                <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', marginBottom: '0.8rem' }}>
+                <h3 style={{ fontSize: '1.12rem', marginBottom: '0.55rem' }}>Delivery &amp; GST Tax Summary</h3>
+                <p className="muted" style={{ fontSize: '0.88rem', marginBottom: '0.8rem' }}>
                   <strong>Recipient:</strong> {order.shipping_name}
                   <br />
                   <strong>Address:</strong> {order.shipping_address}
+                  <br />
+                  <strong>GSTIN:</strong> {order.storeMeta?.gstin || '27AABCM9238K1Z5'}
                 </p>
-                <div style={{ display: 'grid', gap: '0.35rem', fontSize: '0.92rem' }}>
+                <div style={{ display: 'grid', gap: '0.32rem', fontSize: '0.9rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span>Subtotal</span>
-                    <span className="tabular-nums">₹{Number(order.subtotal).toFixed(0)}</span>
+                    <span className="muted">Taxable Value</span>
+                    <span className="tabular-nums">₹{tax.taxable.toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span className="muted">CGST @ 2.5%</span>
+                    <span className="tabular-nums">₹{tax.cgst.toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span className="muted">SGST @ 2.5%</span>
+                    <span className="tabular-nums">₹{tax.sgst.toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>Items Subtotal (Incl. GST)</span>
+                    <span className="tabular-nums">₹{tax.subtotal.toFixed(2)}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <span>Delivery</span>
                     <span className="tabular-nums">
-                      {Number(order.delivery_fee) === 0 ? 'Free' : `₹${Number(order.delivery_fee).toFixed(0)}`}
+                      {tax.deliveryFee === 0 ? 'Free' : `₹${tax.deliveryFee.toFixed(2)}`}
                     </span>
                   </div>
                   <div
@@ -276,25 +362,28 @@ export default function TrackOrderPage() {
                       justifyContent: 'space-between',
                       fontWeight: 800,
                       fontSize: '1.08rem',
-                      paddingTop: '0.4rem',
+                      paddingTop: '0.45rem',
+                      marginTop: '0.2rem',
                       borderTop: '1px solid var(--border-strong)',
                     }}
                   >
-                    <span>Total Paid / Due</span>
-                    <span className="tabular-nums">₹{Number(order.total_amount).toFixed(0)}</span>
+                    <span>Grand Total</span>
+                    <span className="tabular-nums" style={{ color: 'var(--accent-terracotta)' }}>
+                      ₹{tax.total.toFixed(2)}
+                    </span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.65rem', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
                 onClick={() => downloadOrderBill(order)}
               >
                 <Download size={15} />
-                <span>{t.downloadBill}</span>
+                <span>Download GST Bill (PDF)</span>
               </button>
               <button
                 type="button"
@@ -311,7 +400,7 @@ export default function TrackOrderPage() {
                 className="btn btn-dark btn-sm"
               >
                 <MessageCircle size={15} />
-                <span>{t.whatsappAdmin}</span>
+                <span>Notify Admin (+91 92383 93961)</span>
               </a>
               <Link to="/menu" className="btn btn-secondary btn-sm">
                 Order More Sweets
